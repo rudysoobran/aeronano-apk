@@ -410,7 +410,8 @@ export function generateM5Core2Sketch(config: M5Core2SketchConfig): string {
  *   - Baud / Frame: ${config.baudRate} baud, SERIAL_8N1
  *
  * Bluetooth    : BLE Nordic UART Service advertised as "${btName}"
- * Touch UI     : 4 Buttons (Front Up, Front Down, Rear Up, Rear Down) + Live BT & UART Status
+ * Onboard LED  : Pulses onboard Core2 green LED & AWS GPIO25 LED on every Bluetooth command RX
+ * Touch UI     : 4 compact 118x44 buttons (Green UP, Light Brown DOWN) + Live BT & UART Status
  */
 
 #include <M5Unified.h>
@@ -427,6 +428,7 @@ const int NANO_RX_PIN = ${rxPin}; // ${portLabel} ${rxWireColor} -> from Nano D1
 const int NANO_TX_PIN = ${txPin}; // ${portLabel} ${txWireColor} -> direct to Nano D10 RX
 const long NANO_BAUD  = ${config.baudRate};
 const char* BT_DEVICE_NAME = "${btName}";
+const int AWS_LED_PIN = 25;       // M5Core2 AWS onboard SK6812 RGB LED bar
 
 BLEServer* pServer = nullptr;
 BLECharacteristic* pTxCharacteristic = nullptr;
@@ -444,7 +446,10 @@ bool nanoLinkOk = false;
 unsigned long lastNanoPingMs = 0;
 int activeTouchIndex = -1;
 
-// Clean 2x2 Touch Button Layout (320x240 IPS Display)
+bool btLedActive = false;
+unsigned long btLedOffMs = 0;
+
+// Compact 2x2 Touch Button Layout (320x240 IPS Display, 28px margins & gap)
 struct TouchBtn {
   int x, y, w, h;
   const char* label;
@@ -453,54 +458,62 @@ struct TouchBtn {
   uint16_t activeColor;
 };
 
+// RGB565 colors: Green (0x1407 / 0x262B) for UP, Light Brown (0x9B69 / 0xBC6D) for DOWN
 TouchBtn buttons[4] = {
-  {12,  66, 142, 54, "FRONT UP",   'F', 0x04A7, 0x068A},
-  {166, 66, 142, 54, "FRONT DOWN", 'G', 0xC320, 0xFA20},
-  {12,  128, 142, 54, "REAR UP",   'R', 0x04A7, 0x068A},
-  {166, 128, 142, 54, "REAR DOWN", 'S', 0xC320, 0xFA20}
+  {28,  64, 118, 44, "FRONT UP",   'F', 0x1407, 0x262B},
+  {174, 64, 118, 44, "FRONT DOWN", 'G', 0x9B69, 0xBC6D},
+  {28,  122, 118, 44, "REAR UP",   'R', 0x1407, 0x262B},
+  {174, 122, 118, 44, "REAR DOWN", 'S', 0x9B69, 0xBC6D}
 };
 
 void forwardToNano(char cmd) {
   Serial2.write((uint8_t)cmd);
 }
 
+void pulseBtRxLed() {
+  M5.Power.setLed(255);
+  neopixelWrite(AWS_LED_PIN, 0, 220, 120);
+  btLedActive = true;
+  btLedOffMs = millis() + 140UL;
+}
+
 void drawHeader() {
   // Top Title & Bluetooth Status Bar
-  M5.Display.fillRect(0, 0, 320, 36, 0x10A3);
-  M5.Display.setTextSize(2);
+  M5.Display.fillRect(0, 0, 320, 32, 0x10A3);
+  M5.Display.setTextSize(1.6f, 1.6f);
   M5.Display.setTextColor(TFT_WHITE, 0x10A3);
-  M5.Display.setCursor(12, 10);
+  M5.Display.setCursor(10, 10);
   M5.Display.print("AeroNano");
 
   // Prominent Bluetooth Status Pill
-  uint16_t pillBg = btConnected ? 0x04A7 : 0x2945;
+  uint16_t pillBg = btConnected ? 0x1407 : 0x2945;
   uint16_t pillBorder = btConnected ? TFT_GREEN : TFT_YELLOW;
   uint16_t pillText = btConnected ? TFT_WHITE : TFT_YELLOW;
-  M5.Display.fillRoundRect(148, 5, 160, 26, 6, pillBg);
-  M5.Display.drawRoundRect(148, 5, 160, 26, 6, pillBorder);
+  M5.Display.fillRoundRect(148, 4, 162, 24, 6, pillBg);
+  M5.Display.drawRoundRect(148, 4, 162, 24, 6, pillBorder);
 
   if (btConnected) {
-    M5.Display.fillCircle(162, 18, 4, TFT_GREEN);
+    M5.Display.fillCircle(161, 16, 4, TFT_GREEN);
   } else {
-    M5.Display.drawCircle(162, 18, 4, TFT_YELLOW);
+    M5.Display.drawCircle(161, 16, 4, TFT_YELLOW);
   }
 
-  M5.Display.setTextSize(1);
+  M5.Display.setTextSize(1.0f, 1.0f);
   M5.Display.setTextColor(pillText, pillBg);
-  M5.Display.setCursor(173, 14);
+  M5.Display.setCursor(172, 12);
   M5.Display.print(btConnected ? "BT: CONNECTED" : "BT: ADVERTISING");
 
   // Sub-header: BLE Device Name + Verified Serial2 Nano Link Status
-  M5.Display.fillRect(0, 36, 320, 22, 0x0841);
-  M5.Display.drawFastHLine(0, 58, 320, 0x2945);
+  M5.Display.fillRect(0, 32, 320, 20, 0x0841);
+  M5.Display.drawFastHLine(0, 52, 320, 0x2945);
 
-  M5.Display.setTextSize(1);
+  M5.Display.setTextSize(1.0f, 1.0f);
   M5.Display.setTextColor(TFT_LIGHTGREY, 0x0841);
-  M5.Display.setCursor(12, 43);
+  M5.Display.setCursor(10, 38);
   M5.Display.printf("%s", BT_DEVICE_NAME);
 
   M5.Display.setTextColor(nanoLinkOk ? TFT_GREEN : TFT_ORANGE, 0x0841);
-  M5.Display.setCursor(192, 43);
+  M5.Display.setCursor(198, 38);
   M5.Display.print(nanoLinkOk ? "NANO UART: OK" : "NANO UART: WAIT");
 }
 
@@ -509,17 +522,17 @@ void drawButton(int idx, bool pressed) {
   uint16_t fill = pressed ? b.activeColor : b.idleColor;
   uint16_t border = pressed ? TFT_WHITE : 0xCE79;
 
-  M5.Display.fillRoundRect(b.x, b.y, b.w, b.h, 8, fill);
-  M5.Display.drawRoundRect(b.x, b.y, b.w, b.h, 8, border);
+  M5.Display.fillRoundRect(b.x, b.y, b.w, b.h, 7, fill);
+  M5.Display.drawRoundRect(b.x, b.y, b.w, b.h, 7, border);
   if (pressed) {
-    M5.Display.drawRoundRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2, 7, TFT_WHITE);
+    M5.Display.drawRoundRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2, 6, TFT_WHITE);
   }
 
-  M5.Display.setTextSize(2);
+  M5.Display.setTextSize(1.4f, 1.6f);
   M5.Display.setTextColor(TFT_WHITE, fill);
   int tw = M5.Display.textWidth(b.label);
   int tx = b.x + (b.w - tw) / 2;
-  int ty = b.y + (b.h - 16) / 2;
+  int ty = b.y + (b.h - 13) / 2;
   M5.Display.setCursor(tx < b.x + 4 ? b.x + 4 : tx, ty);
   M5.Display.print(b.label);
 }
@@ -531,19 +544,19 @@ void drawAllButtons() {
 }
 
 void drawRelayStrip() {
-  M5.Display.drawFastHLine(0, 190, 320, 0x2945);
-  M5.Display.fillRect(0, 191, 320, 49, TFT_BLACK);
+  M5.Display.drawFastHLine(0, 186, 320, 0x2945);
+  M5.Display.fillRect(0, 187, 320, 53, TFT_BLACK);
 
   for (int i = 0; i < 8; i++) {
     bool on = (i < (int)stateBits.length()) && (stateBits[i] == '1');
     int bx = 10 + i * 38;
-    uint16_t bg = on ? (i % 2 == 0 ? 0x04A7 : 0xD340) : 0x18E4;
+    uint16_t bg = on ? (i % 2 == 0 ? 0x1407 : 0x9B69) : 0x18E4;
     uint16_t bd = on ? TFT_WHITE : 0x4208;
-    M5.Display.fillRoundRect(bx, 198, 34, 34, 5, bg);
-    M5.Display.drawRoundRect(bx, 198, 34, 34, 5, bd);
-    M5.Display.setTextSize(1);
+    M5.Display.fillRoundRect(bx, 196, 34, 34, 5, bg);
+    M5.Display.drawRoundRect(bx, 196, 34, 34, 5, bd);
+    M5.Display.setTextSize(1.0f, 1.0f);
     M5.Display.setTextColor(on ? TFT_WHITE : TFT_LIGHTGREY, bg);
-    M5.Display.setCursor(bx + 10, 211);
+    M5.Display.setCursor(bx + 10, 209);
     M5.Display.printf("R%d", i + 1);
   }
 }
@@ -576,8 +589,12 @@ class AeroRxCallbacks : public BLECharacteristicCallbacks {
 void setup() {
   auto cfg = M5.config();
   cfg.serial_baudrate = 115200; // USB debug monitor only
-  cfg.output_power = true;      // Enables 5V Grove Port output on Core2 AWS
+  cfg.output_power = true;      // Enables 5V Grove Port & AWS LED bus power
+  cfg.led_brightness = 0;       // Keep onboard LED off until BLE command RX pulse
   M5.begin(cfg);
+
+  M5.Power.setLed(0);
+  neopixelWrite(AWS_LED_PIN, 0, 0, 0);
 
   M5.Display.setRotation(1);
   M5.Display.fillScreen(TFT_BLACK);
@@ -626,6 +643,13 @@ void setup() {
 void loop() {
   M5.update();
 
+  // Turn off onboard BLE RX LED pulse after 140ms
+  if (btLedActive && (long)(millis() - btLedOffMs) >= 0) {
+    btLedActive = false;
+    M5.Power.setLed(0);
+    neopixelWrite(AWS_LED_PIN, 0, 0, 0);
+  }
+
   if (btStateDirty) {
     btStateDirty = false;
     if (btConnected != lastRenderedBtState) {
@@ -646,7 +670,7 @@ void loop() {
     forwardToNano('?');
   }
 
-  // 1. Forward incoming M5 Core2 BLE GATT commands -> Arduino Nano (Serial2)
+  // 1. Forward incoming M5 Core2 BLE GATT commands -> Arduino Nano (Serial2) & pulse LED
   String pendingCmds = "";
   if (bleRxQueue.length() > 0) {
     portENTER_CRITICAL(&bleMux);
@@ -654,11 +678,16 @@ void loop() {
     bleRxQueue = "";
     portEXIT_CRITICAL(&bleMux);
   }
+  bool receivedBtCmd = false;
   for (int i = 0; i < (int)pendingCmds.length(); i++) {
     char c = pendingCmds[i];
     if (c != '\\r' && c != '\\n' && c != ' ') {
       forwardToNano(c);
+      receivedBtCmd = true;
     }
+  }
+  if (receivedBtCmd) {
+    pulseBtRxLed();
   }
 
   // 2. Read Arduino Nano Serial2 telemetry -> Verify UART link, update LCD, notify BLE
@@ -688,7 +717,7 @@ void loop() {
     }
   }
 
-  // 3. Clean 4-Button M5Core2 Touchscreen Momentary Controls
+  // 3. Compact 4-Button M5Core2 Touchscreen Momentary Controls
   auto t = M5.Touch.getDetail();
   if (t.isPressed()) {
     if (activeTouchIndex == -1) {
