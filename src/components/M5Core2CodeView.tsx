@@ -174,10 +174,10 @@ export function M5Core2CodeView() {
             </h3>
             <ol className="list-decimal list-inside text-xs text-slate-700 space-y-1.5 leading-relaxed">
               <li>
-                Install the <span className="font-mono text-slate-900">esp32</span> board package and select <span className="font-mono text-slate-900">M5Stack-Core2</span>.
+                Install the <span className="font-mono text-slate-900">esp32</span> board package and select <span className="font-mono text-slate-900">M5Stack-Core2</span> (or <span className="font-mono text-slate-900">M5Core2</span>).
               </li>
               <li>
-                Install the <span className="font-mono text-slate-900">M5Core2</span> library from Arduino Library Manager.
+                Install <span className="font-mono text-slate-900">M5Unified</span> (and its <span className="font-mono text-slate-900">M5GFX</span> dependency when prompted) from Arduino Library Manager — avoid the legacy <span className="font-mono text-slate-900">M5Core2</span> library which fails on ESP32 Core 3.x with <span className="font-mono text-slate-900">rom/miniz.h</span>.
               </li>
               <li>
                 Connect Port C (Blue Grove) to the Arduino Nano via the <span className="font-mono text-slate-900">1kΩ / 2kΩ</span> divider on <span className="font-mono text-slate-900">GPIO13</span>.

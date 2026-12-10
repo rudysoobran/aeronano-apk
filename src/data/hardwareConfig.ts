@@ -407,12 +407,13 @@ export function generateM5Core2Sketch(config: M5Core2SketchConfig): string {
   return `/*
  * AeroNano 8-Channel Airlift — M5Stack Core2 AWS Bluetooth Interface
  * Target Board : M5Stack Core2 for AWS (ESP32-D0WDQ6-V3)
- * Libraries    : M5Core2 (Library Manager) + BluetoothSerial (ESP32 Core)
+ * Libraries    : M5Unified + M5GFX (Library Manager) + BluetoothSerial (ESP32 Core)
+ *                Uses M5Unified instead of legacy M5Core2.h to avoid ESP32 Core 3.x rom/miniz.h error
  * UART Link    : ${portLabel} -> RX GPIO${rxPin}, TX GPIO${txPin} @ ${config.baudRate} baud
  * Bluetooth    : Classic SPP advertised as "${btName}"
  */
 
-#include <M5Core2.h>
+#include <M5Unified.h>
 #include <BluetoothSerial.h>
 
 BluetoothSerial SerialBT;
@@ -444,44 +445,44 @@ TouchBtn buttons[5] = {
 };
 
 void drawStatusBar() {
-  M5.Lcd.fillRect(0, 0, 320, 34, TFT_BLACK);
-  M5.Lcd.setTextSize(2);
-  M5.Lcd.setTextColor(TFT_WHITE, TFT_BLACK);
-  M5.Lcd.setCursor(10, 9);
-  M5.Lcd.print("AeroNano M5");
+  M5.Display.fillRect(0, 0, 320, 34, TFT_BLACK);
+  M5.Display.setTextSize(2);
+  M5.Display.setTextColor(TFT_WHITE, TFT_BLACK);
+  M5.Display.setCursor(10, 9);
+  M5.Display.print("AeroNano M5");
 
-  M5.Lcd.setTextSize(1);
-  M5.Lcd.setTextColor(btConnected ? TFT_GREEN : TFT_YELLOW, TFT_BLACK);
-  M5.Lcd.setCursor(185, 13);
-  M5.Lcd.print(btConnected ? "BT: CONNECTED" : "BT: ADVERTISING");
+  M5.Display.setTextSize(1);
+  M5.Display.setTextColor(btConnected ? TFT_GREEN : TFT_YELLOW, TFT_BLACK);
+  M5.Display.setCursor(185, 13);
+  M5.Display.print(btConnected ? "BT: CONNECTED" : "BT: ADVERTISING");
 }
 
 void drawRelayStrip() {
-  M5.Lcd.fillRect(0, 190, 320, 50, TFT_BLACK);
+  M5.Display.fillRect(0, 190, 320, 50, TFT_BLACK);
   for (int i = 0; i < 8; i++) {
     bool on = (i < (int)stateBits.length()) && (stateBits[i] == '1');
     int bx = 10 + i * 38;
     uint16_t bg = on ? (i % 2 == 0 ? TFT_DARKGREEN : TFT_ORANGE) : 0x2104;
-    M5.Lcd.fillRoundRect(bx, 196, 34, 34, 4, bg);
-    M5.Lcd.drawRoundRect(bx, 196, 34, 34, 4, TFT_LIGHTGREY);
-    M5.Lcd.setTextSize(1);
-    M5.Lcd.setTextColor(TFT_WHITE, bg);
-    M5.Lcd.setCursor(bx + 8, 209);
-    M5.Lcd.printf("R%d", i + 1);
+    M5.Display.fillRoundRect(bx, 196, 34, 34, 4, bg);
+    M5.Display.drawRoundRect(bx, 196, 34, 34, 4, TFT_LIGHTGREY);
+    M5.Display.setTextSize(1);
+    M5.Display.setTextColor(TFT_WHITE, bg);
+    M5.Display.setCursor(bx + 8, 209);
+    M5.Display.printf("R%d", i + 1);
   }
 }
 
 void drawButtons() {
-  M5.Lcd.setTextSize(2);
+  M5.Display.setTextSize(2);
   for (int i = 0; i < 5; i++) {
     TouchBtn& b = buttons[i];
-    M5.Lcd.fillRoundRect(b.x, b.y, b.w, b.h, 6, b.color);
-    M5.Lcd.drawRoundRect(b.x, b.y, b.w, b.h, 6, TFT_WHITE);
-    M5.Lcd.setTextColor(TFT_WHITE, b.color);
-    int tx = b.x + (b.w - strlen(b.label) * 12) / 2;
+    M5.Display.fillRoundRect(b.x, b.y, b.w, b.h, 6, b.color);
+    M5.Display.drawRoundRect(b.x, b.y, b.w, b.h, 6, TFT_WHITE);
+    M5.Display.setTextColor(TFT_WHITE, b.color);
+    int tx = b.x + (b.w - (int)strlen(b.label) * 12) / 2;
     int ty = b.y + (b.h - 16) / 2;
-    M5.Lcd.setCursor(tx < b.x ? b.x + 4 : tx, ty);
-    M5.Lcd.print(b.label);
+    M5.Display.setCursor(tx < b.x ? b.x + 4 : tx, ty);
+    M5.Display.print(b.label);
   }
 }
 
@@ -490,22 +491,26 @@ void forwardToNano(char cmd) {
 }
 
 void setup() {
-  M5.begin(true, false, true, false); // LCD=true, SD=false, Serial=true, I2C=false
-  M5.Lcd.fillScreen(TFT_BLACK);
+  auto cfg = M5.config();
+  cfg.serial_baudrate = 115200;
+  cfg.output_power = true; // Enables 5V Grove Port output on Core2 AWS
+  M5.begin(cfg);
 
-  Serial.begin(115200);
+  M5.Display.setRotation(1);
+  M5.Display.fillScreen(TFT_BLACK);
+
   Serial2.begin(NANO_BAUD, SERIAL_8N1, NANO_RX_PIN, NANO_TX_PIN);
 
   if (!SerialBT.begin(BT_DEVICE_NAME)) {
-    M5.Lcd.setTextColor(TFT_RED, TFT_BLACK);
-    M5.Lcd.setCursor(10, 44);
-    M5.Lcd.println("Bluetooth init failed!");
+    M5.Display.setTextColor(TFT_RED, TFT_BLACK);
+    M5.Display.setCursor(10, 44);
+    M5.Display.println("Bluetooth init failed!");
   }
 
-  M5.Lcd.setTextSize(1);
-  M5.Lcd.setTextColor(TFT_CYAN, TFT_BLACK);
-  M5.Lcd.setCursor(12, 44);
-  M5.Lcd.printf("BT: %s | Port: RX%d TX%d @ %ld", BT_DEVICE_NAME, NANO_RX_PIN, NANO_TX_PIN, NANO_BAUD);
+  M5.Display.setTextSize(1);
+  M5.Display.setTextColor(TFT_CYAN, TFT_BLACK);
+  M5.Display.setCursor(12, 44);
+  M5.Display.printf("BT: %s | Port: RX%d TX%d @ %ld", BT_DEVICE_NAME, NANO_RX_PIN, NANO_TX_PIN, NANO_BAUD);
 
   drawStatusBar();
   drawButtons();
@@ -564,12 +569,12 @@ void loop() {
   }
 
   // 4. Local M5Core2 Touchscreen Momentary Controls
-  if (M5.Touch.ispressed()) {
-    TouchPoint_t p = M5.Touch.getPressPoint();
+  auto t = M5.Touch.getDetail();
+  if (t.isPressed()) {
     if (activeTouchCmd == '\\0') {
       for (int i = 0; i < 5; i++) {
         TouchBtn& b = buttons[i];
-        if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) {
+        if (t.x >= b.x && t.x <= b.x + b.w && t.y >= b.y && t.y <= b.y + b.h) {
           activeTouchCmd = b.cmd;
           forwardToNano(activeTouchCmd);
           break;
