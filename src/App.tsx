@@ -8,16 +8,18 @@ import {
   Gauge,
   Plus,
   Power,
+  QrCode,
   Trash2,
 } from 'lucide-react';
 import { useState } from 'react';
+import { ApkDownloadView } from './components/ApkDownloadView';
 import { ArduinoCodeView } from './components/ArduinoCodeView';
 import { ChassisDiagram } from './components/ChassisDiagram';
 import { RelayBankPanel } from './components/RelayBankPanel';
 import { WiringDiagramView } from './components/WiringDiagramView';
 import { useSuspensionController } from './hooks/useSuspensionController';
 
-type NavView = 'dashboard' | 'wiring' | 'code';
+type NavView = 'dashboard' | 'wiring' | 'code' | 'apk';
 
 export function App() {
   const [activeView, setActiveView] = useState<NavView>('dashboard');
@@ -82,12 +84,14 @@ export function App() {
     { id: 'dashboard', label: 'Suspension Control', icon: Gauge },
     { id: 'wiring', label: 'Wiring Diagram', icon: Cable },
     { id: 'code', label: 'Arduino Code', icon: Code2 },
+    { id: 'apk', label: 'APK QR Download', icon: QrCode },
   ];
 
   const viewTitle: Record<NavView, string> = {
     dashboard: 'Suspension Control',
     wiring: 'Wiring Diagram',
     code: 'Arduino Code',
+    apk: 'APK QR Download',
   };
 
   const handleCreatePreset = (e: React.FormEvent) => {
@@ -482,6 +486,8 @@ export function App() {
               onChangeActiveLow={setActiveLowLogic}
             />
           )}
+
+          {activeView === 'apk' && <ApkDownloadView />}
         </main>
       </div>
     </div>
