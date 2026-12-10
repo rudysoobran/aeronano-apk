@@ -180,7 +180,7 @@ export function M5Core2CodeView() {
                 Install <span className="font-mono text-slate-900">M5Unified</span> (and its <span className="font-mono text-slate-900">M5GFX</span> dependency when prompted) from Arduino Library Manager — avoid the legacy <span className="font-mono text-slate-900">M5Core2</span> library which fails on ESP32 Core 3.x with <span className="font-mono text-slate-900">rom/miniz.h</span>.
               </li>
               <li>
-                Connect Port C (Blue Grove) to the Arduino Nano via the <span className="font-mono text-slate-900">1kΩ / 2kΩ</span> divider on <span className="font-mono text-slate-900">GPIO13</span>.
+                Connect Port C (Blue Grove): <span className="font-mono text-slate-900">White (GPIO14 TX)</span> → Nano <span className="font-mono text-slate-900">D10</span>, and <span className="font-mono text-slate-900">Yellow (GPIO13 RX)</span> ← <span className="font-mono text-slate-900">1kΩ / 2kΩ</span> divider ← Nano <span className="font-mono text-slate-900">D11</span>. The LCD shows <span className="font-mono text-slate-900">NANO UART: OK</span> once verified.
               </li>
             </ol>
           </div>

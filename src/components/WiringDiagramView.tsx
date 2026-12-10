@@ -229,10 +229,10 @@ export function WiringDiagramView() {
                 Port C Pin 1: GND (Blk)
               </text>
               <text x="320" y="142" className="fill-slate-700 text-[10px] font-mono">
-                GPIO14 TXD (Yel, 3.3V)
+                GPIO14 TXD (Wht, 3.3V)
               </text>
               <text x="320" y="162" className="fill-slate-700 text-[10px] font-mono">
-                GPIO13 RXD (Wht, 3.3V!)
+                GPIO13 RXD (Yel, 3.3V!)
               </text>
 
               {/* Core2 5V to 5V Rail */}
