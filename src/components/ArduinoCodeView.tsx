@@ -22,7 +22,7 @@ export function ArduinoCodeView({
       useSoftwareSerial,
       rxPin: 10,
       txPin: 11,
-      baudRate: 9600,
+      baudRate: useSoftwareSerial ? 9600 : 115200,
       watchdogMs,
     }),
     [activeLowLogic, useSoftwareSerial, watchdogMs]
@@ -45,7 +45,7 @@ export function ArduinoCodeView({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'airlift_8ch_hc05.ino';
+    a.download = 'aeronano_nano_8ch.ino';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -59,10 +59,10 @@ export function ArduinoCodeView({
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-100">
           <div>
             <h2 className="text-base font-semibold text-slate-900">
-              Arduino Nano Firmware Sketch
+              Arduino Nano 8-Relay Manifold Sketch
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Ready for Arduino IDE · Built-in corner interlock &amp; fail-safe watchdog · 9600 baud HC-05 SPP
+              Ready for Arduino IDE · Built-in corner interlock &amp; fail-safe watchdog · Receives UART commands from M5Stack Core2 AWS
             </p>
           </div>
 
@@ -130,7 +130,7 @@ export function ArduinoCodeView({
 
           <div>
             <label className="block text-xs font-medium text-slate-700 mb-1.5">
-              HC-05 UART Port
+              M5 Core2 UART Port
             </label>
             <div className="grid grid-cols-2 gap-1 p-1 bg-gray-100 rounded-lg">
               <button
@@ -142,7 +142,7 @@ export function ArduinoCodeView({
                     : 'text-slate-600 hover:text-slate-900 hover:bg-emerald-50'
                 }`}
               >
-                D10 / D11 (Recommended)
+                D10 / D11 (9600)
               </button>
               <button
                 type="button"
@@ -153,7 +153,7 @@ export function ArduinoCodeView({
                     : 'text-slate-600 hover:text-slate-900 hover:bg-emerald-50'
                 }`}
               >
-                D0 / D1 (Hardware)
+                D0 / D1 (115200)
               </button>
             </div>
           </div>
@@ -169,7 +169,7 @@ export function ArduinoCodeView({
               id="watchdog-select"
               value={watchdogMs}
               onChange={(e) => setWatchdogMs(Number(e.target.value))}
-              className="w-full px-3 py-2 text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:border-blue-600"
+              className="w-full px-3 py-2 text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:border-emerald-600"
             >
               <option value={3000}>3,000 ms (3s Safe Hold)</option>
               <option value={6000}>6,000 ms (6s Standard)</option>
@@ -184,7 +184,7 @@ export function ArduinoCodeView({
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
         <div className="xl:col-span-8 bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
           <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-800 text-xs text-slate-400 font-mono">
-            <span>airlift_8ch_hc05.ino</span>
+            <span>aeronano_nano_8ch.ino</span>
             <span>Arduino Nano · ATmega328P</span>
           </div>
           <pre className="p-4 overflow-x-auto text-xs leading-relaxed font-mono text-slate-100 max-h-[580px] overflow-y-auto">
@@ -194,10 +194,10 @@ export function ArduinoCodeView({
 
         <div className="xl:col-span-4 bg-white border border-slate-200 rounded-xl p-5 h-fit">
           <h3 className="text-sm font-semibold text-slate-900">
-            Bluetooth Serial Command Set
+            UART / Bluetooth Command Set
           </h3>
           <p className="text-xs text-slate-500 mt-0.5 pb-3 border-b border-slate-100">
-            Single-byte ASCII characters at 9600 baud
+            Single-byte ASCII characters from M5 Core2 AWS
           </p>
 
           <div className="overflow-x-auto mt-2">
@@ -212,7 +212,7 @@ export function ArduinoCodeView({
               <tbody className="divide-y divide-slate-100">
                 {PROTOCOL_COMMANDS.map((row) => (
                   <tr key={row.cmd} className="hover:bg-slate-50">
-                    <td className="py-2 pr-2 font-mono font-semibold text-blue-700 whitespace-nowrap">
+                    <td className="py-2 pr-2 font-mono font-semibold text-emerald-700 whitespace-nowrap">
                       {row.cmd}
                     </td>
                     <td className="py-2 pr-2 font-mono text-slate-700 whitespace-nowrap">

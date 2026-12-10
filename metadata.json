@@ -1,6 +1,6 @@
 {
   "name": "AeroNano 8-Channel Airlift Controller",
-  "description": "8-relay Arduino Nano and HC-05 Bluetooth air suspension controller dashboard with interactive wiring diagram and Arduino sketch.",
+  "description": "8-relay Arduino Nano and M5Stack Core2 AWS Bluetooth air suspension controller dashboard with interactive wiring diagram and separate M5 Core2 and Nano firmware tabs.",
   "requestFramePermissions": [],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"

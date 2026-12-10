@@ -9,17 +9,19 @@ import {
   Plus,
   Power,
   QrCode,
+  TabletSmartphone,
   Trash2,
 } from 'lucide-react';
 import { useState } from 'react';
 import { ApkDownloadView } from './components/ApkDownloadView';
 import { ArduinoCodeView } from './components/ArduinoCodeView';
 import { ChassisDiagram } from './components/ChassisDiagram';
+import { M5Core2CodeView } from './components/M5Core2CodeView';
 import { RelayBankPanel } from './components/RelayBankPanel';
 import { WiringDiagramView } from './components/WiringDiagramView';
 import { useSuspensionController } from './hooks/useSuspensionController';
 
-type NavView = 'dashboard' | 'wiring' | 'code' | 'apk';
+type NavView = 'dashboard' | 'wiring' | 'm5core2' | 'nano' | 'apk';
 
 export function App() {
   const [activeView, setActiveView] = useState<NavView>('dashboard');
@@ -83,14 +85,16 @@ export function App() {
   const navItems: Array<{ id: NavView; label: string; icon: typeof Gauge }> = [
     { id: 'dashboard', label: 'Suspension Control', icon: Gauge },
     { id: 'wiring', label: 'Wiring Diagram', icon: Cable },
-    { id: 'code', label: 'Arduino Code', icon: Code2 },
+    { id: 'm5core2', label: 'M5 Core2 Code', icon: TabletSmartphone },
+    { id: 'nano', label: 'Nano Code', icon: Code2 },
     { id: 'apk', label: 'APK QR Download', icon: QrCode },
   ];
 
   const viewTitle: Record<NavView, string> = {
     dashboard: 'Suspension Control',
     wiring: 'Wiring Diagram',
-    code: 'Arduino Code',
+    m5core2: 'M5 Core2 AWS Code',
+    nano: 'Arduino Nano Code',
     apk: 'APK QR Download',
   };
 
@@ -148,7 +152,7 @@ export function App() {
           </div>
           <div className="flex items-center justify-between">
             <span>Bluetooth</span>
-            <span className="font-mono text-slate-900">HC-05 · 9600</span>
+            <span className="font-mono text-slate-900">M5 Core2 AWS</span>
           </div>
           <div className="flex items-center justify-between">
             <span>Relay Bank</span>
@@ -181,7 +185,7 @@ export function App() {
                 className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-emerald-200 bg-emerald-50 text-xs font-medium text-emerald-800 hover:bg-emerald-100 transition-colors whitespace-nowrap"
               >
                 <Bluetooth className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                <span>HC-05 Connected · Disconnect</span>
+                <span>M5 Core2 Connected · Disconnect</span>
               </button>
             ) : (
               <button
@@ -190,7 +194,7 @@ export function App() {
                 className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-emerald-300 bg-emerald-100 text-xs font-medium text-emerald-950 hover:bg-emerald-200 transition-colors whitespace-nowrap"
               >
                 <Bluetooth className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                <span>Connect HC-05 / USB</span>
+                <span>Connect M5 Core2 / USB</span>
               </button>
             )}
 
@@ -480,7 +484,9 @@ export function App() {
 
           {activeView === 'wiring' && <WiringDiagramView />}
 
-          {activeView === 'code' && (
+          {activeView === 'm5core2' && <M5Core2CodeView />}
+
+          {activeView === 'nano' && (
             <ArduinoCodeView
               activeLowLogic={activeLowLogic}
               onChangeActiveLow={setActiveLowLogic}

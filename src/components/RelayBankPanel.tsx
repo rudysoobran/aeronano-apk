@@ -85,7 +85,7 @@ export function RelayBankPanel({
         <div className="mt-3 pt-3 border-t border-slate-100">
           <div className="flex items-center justify-between pb-2">
             <span className="text-xs font-medium text-slate-700">
-              HC-05 9600 Baud Command Stream
+              M5 Core2 AWS · 9600 Baud Command Stream
             </span>
             <button
               type="button"

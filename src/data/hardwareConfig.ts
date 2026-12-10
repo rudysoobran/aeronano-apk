@@ -1,4 +1,10 @@
-import type { RelayChannel, RidePreset, SketchConfig, WheelId } from '../types/suspension';
+import type {
+  M5Core2SketchConfig,
+  RelayChannel,
+  RidePreset,
+  SketchConfig,
+  WheelId,
+} from '../types/suspension';
 
 export const RELAY_CHANNELS: RelayChannel[] = [
   {
@@ -180,16 +186,16 @@ export interface BomItem {
 
 export const HARDWARE_BOM: BomItem[] = [
   {
+    part: 'M5Stack Core2 for AWS',
+    spec: 'ESP32-D0WDQ6-V3, built-in Bluetooth Classic SPP & 2.0" Touch LCD',
+    qty: '1',
+    notes: 'Replaces HC-05: acts as Bluetooth bridge & cockpit screen via Port C (GPIO13/14).',
+  },
+  {
     part: 'Arduino Nano V3',
     spec: 'ATmega328P, 5V logic, Mini-B or USB-C',
     qty: '1',
-    notes: 'Use pins D2–D9 for relay control and D10/D11 for HC-05.',
-  },
-  {
-    part: 'HC-05 Bluetooth Module',
-    spec: 'SPP Classic UART, 9600 baud default',
-    qty: '1',
-    notes: 'Requires 1kΩ / 2kΩ voltage divider on RXD (3.3V logic safe).',
+    notes: 'Use pins D2–D9 for 8-relay control and D10/D11 for M5 Core2 Port C UART.',
   },
   {
     part: '8-Channel 5V Relay Board',
@@ -201,13 +207,13 @@ export const HARDWARE_BOM: BomItem[] = [
     part: '12V-to-5V Buck Converter',
     spec: '3A continuous automotive step-down regulator',
     qty: '1',
-    notes: 'Powers relay coils cleanly without overheating the Nano regulator.',
+    notes: 'Powers relay coils, Arduino Nano 5V, and M5 Core2 AWS Grove 5V cleanly.',
   },
   {
     part: 'Resistors (1kΩ & 2kΩ)',
     spec: '1/4W metal film (or two 1kΩ in series for 2kΩ)',
     qty: '1 set',
-    notes: 'Drops Arduino Nano 5V TX signal down to 3.3V for HC-05 RXD.',
+    notes: 'Drops Arduino Nano 5V TX (D11) down to 3.3V safe level for M5Core2 GPIO13 RX.',
   },
   {
     part: '12V Solenoid Valve Block',
@@ -222,17 +228,17 @@ export function generateArduinoSketch(config: SketchConfig): string {
   const inactiveLevel = config.activeLow ? 'HIGH' : 'LOW';
 
   const serialInclude = config.useSoftwareSerial
-    ? `#include <SoftwareSerial.h>\n\n// HC-05 Bluetooth UART (Nano D${config.rxPin} -> HC-05 TXD, Nano D${config.txPin} -> Voltage Divider -> HC-05 RXD)\nSoftwareSerial btSerial(${config.rxPin}, ${config.txPin});`
-    : `// Hardware Serial Mode (Disconnect HC-05 from D0/D1 before uploading sketch via USB!)\n#define btSerial Serial`;
+    ? `#include <SoftwareSerial.h>\n\n// M5Stack Core2 AWS Port C UART (Nano D${config.rxPin} <- Core2 TX GPIO14, Nano D${config.txPin} -> Voltage Divider -> Core2 RX GPIO13)\nSoftwareSerial m5Serial(${config.rxPin}, ${config.txPin});`
+    : `// Hardware Serial Mode (Disconnect M5 Core2 from D0/D1 before uploading sketch via USB!)\n#define m5Serial Serial`;
 
   const serialBegin = config.useSoftwareSerial
-    ? `  Serial.begin(${config.baudRate});\n  btSerial.begin(${config.baudRate});`
+    ? `  Serial.begin(${config.baudRate});\n  m5Serial.begin(${config.baudRate});`
     : `  Serial.begin(${config.baudRate});`;
 
   return `/*
- * AeroNano 8-Channel Airlift Suspension Controller
+ * AeroNano 8-Channel Airlift Suspension Controller (Nano Manifold Driver)
  * Target Board : Arduino Nano (ATmega328P)
- * Bluetooth    : HC-05 SPP Module (${config.baudRate} baud)
+ * BT Bridge    : M5Stack Core2 for AWS via Port C UART (${config.baudRate} baud)
  * Relay Logic  : ${config.activeLow ? 'ACTIVE_LOW (Standard Optocoupler Board)' : 'ACTIVE_HIGH'}
  * Watchdog     : ${config.watchdogMs > 0 ? `${config.watchdogMs} ms auto-shutoff fail-safe` : 'Disabled'}
  */
@@ -286,7 +292,7 @@ void sendStateReport() {
   for (uint8_t i = 0; i < 8; i++) {
     report += relayState[i] ? '1' : '0';
   }
-  btSerial.println(report);
+  m5Serial.println(report);
 ${config.useSoftwareSerial ? '  Serial.println(report);' : ''}
 }
 
@@ -357,8 +363,8 @@ ${serialBegin}
 }
 
 void loop() {
-  while (btSerial.available() > 0) {
-    char c = (char)btSerial.read();
+  while (m5Serial.available() > 0) {
+    char c = (char)m5Serial.read();
     if (c != '\\r' && c != '\\n' && c != ' ') {
       handleCommand(c);
     }
@@ -387,6 +393,202 @@ ${
       sendStateReport();
     }
   }
+}
+`;
+}
+
+export function generateM5Core2Sketch(config: M5Core2SketchConfig): string {
+  const rxPin = config.uartPort === 'portC' ? 13 : 33;
+  const txPin = config.uartPort === 'portC' ? 14 : 32;
+  const portLabel =
+    config.uartPort === 'portC' ? 'Port C Grove (Blue)' : 'Port A Grove (Red)';
+  const btName = config.bluetoothName.trim() || 'AeroNano-M5Core2';
+
+  return `/*
+ * AeroNano 8-Channel Airlift — M5Stack Core2 AWS Bluetooth Interface
+ * Target Board : M5Stack Core2 for AWS (ESP32-D0WDQ6-V3)
+ * Libraries    : M5Core2 (Library Manager) + BluetoothSerial (ESP32 Core)
+ * UART Link    : ${portLabel} -> RX GPIO${rxPin}, TX GPIO${txPin} @ ${config.baudRate} baud
+ * Bluetooth    : Classic SPP advertised as "${btName}"
+ */
+
+#include <M5Core2.h>
+#include <BluetoothSerial.h>
+
+BluetoothSerial SerialBT;
+
+const int NANO_RX_PIN = ${rxPin}; // Connects via 1k/2k divider from Nano D11 TX
+const int NANO_TX_PIN = ${txPin}; // Connects directly to Nano D10 RX
+const long NANO_BAUD  = ${config.baudRate};
+const char* BT_DEVICE_NAME = "${btName}";
+
+String stateBits = "00000000";
+String uartBuffer = "";
+bool btConnected = false;
+char activeTouchCmd = '\\0';
+
+// Touch button geometry on 320x240 M5Core2 IPS display
+struct TouchBtn {
+  int x, y, w, h;
+  const char* label;
+  char cmd;
+  uint16_t color;
+};
+
+TouchBtn buttons[5] = {
+  {12,  74, 142, 48, "ALL UP",    'U', TFT_DARKGREEN},
+  {166, 74, 142, 48, "ALL DOWN",  'D', TFT_ORANGE},
+  {12,  132, 92, 46, "FRONT UP",  'F', TFT_NAVY},
+  {114, 132, 92, 46, "REAR UP",   'R', TFT_NAVY},
+  {216, 132, 92, 46, "ALL OFF",   'X', TFT_RED}
+};
+
+void drawStatusBar() {
+  M5.Lcd.fillRect(0, 0, 320, 34, TFT_BLACK);
+  M5.Lcd.setTextSize(2);
+  M5.Lcd.setTextColor(TFT_WHITE, TFT_BLACK);
+  M5.Lcd.setCursor(10, 9);
+  M5.Lcd.print("AeroNano M5");
+
+  M5.Lcd.setTextSize(1);
+  M5.Lcd.setTextColor(btConnected ? TFT_GREEN : TFT_YELLOW, TFT_BLACK);
+  M5.Lcd.setCursor(185, 13);
+  M5.Lcd.print(btConnected ? "BT: CONNECTED" : "BT: ADVERTISING");
+}
+
+void drawRelayStrip() {
+  M5.Lcd.fillRect(0, 190, 320, 50, TFT_BLACK);
+  for (int i = 0; i < 8; i++) {
+    bool on = (i < (int)stateBits.length()) && (stateBits[i] == '1');
+    int bx = 10 + i * 38;
+    uint16_t bg = on ? (i % 2 == 0 ? TFT_DARKGREEN : TFT_ORANGE) : 0x2104;
+    M5.Lcd.fillRoundRect(bx, 196, 34, 34, 4, bg);
+    M5.Lcd.drawRoundRect(bx, 196, 34, 34, 4, TFT_LIGHTGREY);
+    M5.Lcd.setTextSize(1);
+    M5.Lcd.setTextColor(TFT_WHITE, bg);
+    M5.Lcd.setCursor(bx + 8, 209);
+    M5.Lcd.printf("R%d", i + 1);
+  }
+}
+
+void drawButtons() {
+  M5.Lcd.setTextSize(2);
+  for (int i = 0; i < 5; i++) {
+    TouchBtn& b = buttons[i];
+    M5.Lcd.fillRoundRect(b.x, b.y, b.w, b.h, 6, b.color);
+    M5.Lcd.drawRoundRect(b.x, b.y, b.w, b.h, 6, TFT_WHITE);
+    M5.Lcd.setTextColor(TFT_WHITE, b.color);
+    int tx = b.x + (b.w - strlen(b.label) * 12) / 2;
+    int ty = b.y + (b.h - 16) / 2;
+    M5.Lcd.setCursor(tx < b.x ? b.x + 4 : tx, ty);
+    M5.Lcd.print(b.label);
+  }
+}
+
+void forwardToNano(char cmd) {
+  Serial2.write(cmd);
+}
+
+void setup() {
+  M5.begin(true, false, true, false); // LCD=true, SD=false, Serial=true, I2C=false
+  M5.Lcd.fillScreen(TFT_BLACK);
+
+  Serial.begin(115200);
+  Serial2.begin(NANO_BAUD, SERIAL_8N1, NANO_RX_PIN, NANO_TX_PIN);
+
+  if (!SerialBT.begin(BT_DEVICE_NAME)) {
+    M5.Lcd.setTextColor(TFT_RED, TFT_BLACK);
+    M5.Lcd.setCursor(10, 44);
+    M5.Lcd.println("Bluetooth init failed!");
+  }
+
+  M5.Lcd.setTextSize(1);
+  M5.Lcd.setTextColor(TFT_CYAN, TFT_BLACK);
+  M5.Lcd.setCursor(12, 44);
+  M5.Lcd.printf("BT: %s | Port: RX%d TX%d @ %ld", BT_DEVICE_NAME, NANO_RX_PIN, NANO_TX_PIN, NANO_BAUD);
+
+  drawStatusBar();
+  drawButtons();
+  drawRelayStrip();
+  forwardToNano('?');
+}
+
+void loop() {
+  M5.update();
+
+  bool nowConnected = SerialBT.hasClient();
+  if (nowConnected != btConnected) {
+    btConnected = nowConnected;
+    drawStatusBar();
+    if (!btConnected) {
+      // Safety stop if phone/PC disconnects mid-hold
+      forwardToNano('X');
+    }
+  }
+
+  // 1. Forward incoming Bluetooth SPP commands -> Arduino Nano
+  while (SerialBT.available() > 0) {
+    char c = (char)SerialBT.read();
+    if (c != '\\r' && c != '\\n' && c != ' ') {
+      forwardToNano(c);
+    }
+  }
+
+  // 2. Forward USB Serial commands -> Arduino Nano (for bench debugging)
+  while (Serial.available() > 0) {
+    char c = (char)Serial.read();
+    if (c != '\\r' && c != '\\n' && c != ' ') {
+      forwardToNano(c);
+    }
+  }
+
+  // 3. Read Arduino Nano telemetry -> Bluetooth SPP + Core2 Display
+  while (Serial2.available() > 0) {
+    char c = (char)Serial2.read();
+    if (c == '\\n') {
+      uartBuffer.trim();
+      if (uartBuffer.length() > 0) {
+        if (btConnected) {
+          SerialBT.println(uartBuffer);
+        }
+        Serial.println(uartBuffer);
+        if (uartBuffer.startsWith("STATE:") && uartBuffer.length() >= 14) {
+          stateBits = uartBuffer.substring(6, 14);
+          drawRelayStrip();
+        }
+      }
+      uartBuffer = "";
+    } else if (c != '\\r') {
+      uartBuffer += c;
+    }
+  }
+
+  // 4. Local M5Core2 Touchscreen Momentary Controls
+  if (M5.Touch.ispressed()) {
+    TouchPoint_t p = M5.Touch.getPressPoint();
+    if (activeTouchCmd == '\\0') {
+      for (int i = 0; i < 5; i++) {
+        TouchBtn& b = buttons[i];
+        if (p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h) {
+          activeTouchCmd = b.cmd;
+          forwardToNano(activeTouchCmd);
+          break;
+        }
+      }
+    }
+  } else if (activeTouchCmd != '\\0') {
+    if (activeTouchCmd != 'X') {
+      forwardToNano('X');
+    }
+    activeTouchCmd = '\\0';
+  }
+
+  // Hardware capacitive buttons A / B / C below screen
+  if (M5.BtnA.wasPressed()) forwardToNano('F');
+  if (M5.BtnA.wasReleased()) forwardToNano('X');
+  if (M5.BtnB.wasPressed()) forwardToNano('X');
+  if (M5.BtnC.wasPressed()) forwardToNano('R');
+  if (M5.BtnC.wasReleased()) forwardToNano('X');
 }
 `;
 }

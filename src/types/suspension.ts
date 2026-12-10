@@ -50,3 +50,9 @@ export interface SketchConfig {
   baudRate: number;
   watchdogMs: number;
 }
+
+export interface M5Core2SketchConfig {
+  bluetoothName: string;
+  uartPort: 'portC' | 'portA';
+  baudRate: number;
+}

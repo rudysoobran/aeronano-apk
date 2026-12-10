@@ -97,7 +97,7 @@ export function useSuspensionController() {
       timestamp: nowTime(),
       direction: 'SYS',
       payload: 'READY',
-      note: 'Bench simulator active. Pair HC-05 COM port via Web Serial for live hardware control.',
+      note: 'Bench simulator active. Pair M5 Core2 AWS Bluetooth SPP / USB port via Web Serial for live hardware control.',
     },
   ]);
 
@@ -466,7 +466,7 @@ export function useSuspensionController() {
                 for (const line of lines) {
                   const trimmed = line.trim();
                   if (!trimmed) continue;
-                  appendLog('RX', trimmed, 'Arduino HC-05 response');
+                  appendLog('RX', trimmed, 'M5 Core2 AWS / Nano response');
                   if (trimmed.startsWith('STATE:') && trimmed.length >= 14) {
                     const bits = trimmed.slice(6, 14);
                     setRelays({

@@ -21,19 +21,19 @@ export function WiringDiagramView() {
               Complete Electrical Wiring Schematic
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Arduino Nano · HC-05 Bluetooth (with 5V-to-3.3V divider) · 8-Channel Relay Board · 12V Valve Block
+              Arduino Nano · M5Stack Core2 AWS (Port C UART + 5V-to-3.3V divider) · 8-Channel Relay Board · 12V Valve Block
             </p>
           </div>
 
           <div
-            className="inline-flex flex-wrap items-center gap-1 p-1 bg-slate-100 rounded-lg"
+            className="inline-flex flex-wrap items-center gap-1 p-1 bg-gray-100 rounded-lg"
             role="tablist"
             aria-label="Highlight schematic circuit layer"
           >
             {(
               [
                 { id: 'all', label: 'All Circuits' },
-                { id: 'bluetooth', label: 'HC-05 UART' },
+                { id: 'bluetooth', label: 'M5 Core2 AWS UART' },
                 { id: 'relays', label: 'Relays (D2–D9)' },
                 { id: 'power', label: '12V Power & Solenoids' },
               ] as const
@@ -62,7 +62,7 @@ export function WiringDiagramView() {
             viewBox="0 0 1060 560"
             className="w-full min-w-[840px] h-auto"
             role="img"
-            aria-label="Wiring schematic connecting 12V vehicle power, buck converter, Arduino Nano, HC-05 Bluetooth module with resistor divider, 8-channel relay board, and 8 airlift solenoid valves"
+            aria-label="Wiring schematic connecting 12V vehicle power, buck converter, Arduino Nano, M5Stack Core2 AWS Port C UART with resistor divider, 8-channel relay board, and 8 airlift solenoid valves"
           >
             <defs>
               <pattern
@@ -133,7 +133,7 @@ export function WiringDiagramView() {
                 GND : Common Ground
               </text>
               <text x="42" y="281" className="fill-emerald-700 text-[9px] font-sans">
-                Powers Nano 5V &amp; Relay JD-VCC
+                Powers Core2, Nano &amp; Relays
               </text>
 
               {/* +12V Red Bus down to Buck & over to Solenoid COM rail */}
@@ -197,71 +197,71 @@ export function WiringDiagramView() {
                 stroke="#0F172A"
                 strokeWidth="2"
               />
-              <text x="360" y="550" className="fill-slate-700 text-[9px] font-mono">
-                COMMON GROUND (GND) — Shared across 12V Battery, Buck, Nano, HC-05 &amp; Relay Board
+              <text x="345" y="550" className="fill-slate-700 text-[9px] font-mono">
+                COMMON GROUND (GND) — Shared across 12V Battery, Buck, M5 Core2 AWS, Nano &amp; Relay Board
               </text>
             </g>
 
-            {/* ================= HC-05 BLUETOOTH MODULE ================= */}
+            {/* ================= M5STACK CORE2 AWS BLUETOOTH INTERFACE ================= */}
             <g style={{ opacity: opacityFor('bluetooth'), transition: 'opacity 150ms' }}>
               <rect
-                x="310"
-                y="46"
-                width="200"
-                height="136"
+                x="306"
+                y="42"
+                width="208"
+                height="142"
                 rx="8"
                 fill="#FFFFFF"
-                stroke="#2563EB"
+                stroke="#059669"
                 strokeWidth="1.75"
               />
-              <text x="326" y="68" className="fill-slate-900 text-[12px] font-semibold">
-                HC-05 Bluetooth Module
+              <text x="320" y="64" className="fill-slate-900 text-[12px] font-semibold">
+                M5Stack Core2 AWS
               </text>
-              <text x="326" y="84" className="fill-blue-600 text-[10px] font-mono">
-                UART SPP · 9600 Baud
-              </text>
-
-              {/* Pins on HC-05 */}
-              <text x="326" y="108" className="fill-slate-700 text-[10px] font-mono">
-                VCC (5V)
-              </text>
-              <text x="326" y="126" className="fill-slate-700 text-[10px] font-mono">
-                GND
-              </text>
-              <text x="326" y="146" className="fill-slate-700 text-[10px] font-mono">
-                TXD (3.3V Out)
-              </text>
-              <text x="326" y="166" className="fill-slate-700 text-[10px] font-mono">
-                RXD (3.3V Max!)
+              <text x="320" y="80" className="fill-emerald-700 text-[10px] font-mono">
+                ESP32 BT SPP · Port C Grove
               </text>
 
-              {/* HC-05 VCC to Nano 5V */}
+              {/* Pins on M5Core2 Port C */}
+              <text x="320" y="104" className="fill-slate-700 text-[10px] font-mono">
+                Port C Pin 2: 5V (Red)
+              </text>
+              <text x="320" y="122" className="fill-slate-700 text-[10px] font-mono">
+                Port C Pin 1: GND (Blk)
+              </text>
+              <text x="320" y="142" className="fill-slate-700 text-[10px] font-mono">
+                GPIO14 TXD (Yel, 3.3V)
+              </text>
+              <text x="320" y="162" className="fill-slate-700 text-[10px] font-mono">
+                GPIO13 RXD (Wht, 3.3V!)
+              </text>
+
+              {/* Core2 5V to 5V Rail */}
               <path
-                d="M 310 104 L 278 104 L 278 446 L 310 446"
+                d="M 306 100 L 278 100 L 278 446 L 310 446"
                 fill="none"
                 stroke="#EF4444"
                 strokeWidth="1.75"
               />
-              {/* HC-05 GND to GND */}
+              {/* Core2 GND to GND Rail */}
               <path
-                d="M 310 122 L 290 122 L 290 468 L 310 468"
+                d="M 306 118 L 290 118 L 290 468 L 310 468"
                 fill="none"
                 stroke="#0F172A"
                 strokeWidth="1.75"
               />
 
-              {/* TXD -> Nano D10 */}
+              {/* GPIO14 TXD -> Nano D10 (RX) */}
               <path
-                d="M 510 142 L 542 142 L 542 406 L 510 406"
+                d="M 514 138 L 542 138 L 542 406 L 510 406"
                 fill="none"
                 stroke="#16A34A"
                 strokeWidth="2"
               />
               <text x="548" y="268" className="fill-emerald-700 text-[9px] font-mono">
-                TXD → D10 (RX)
+                GPIO14 TX → D10 (RX)
               </text>
 
-              {/* Nano D11 -> Voltage Divider -> HC-05 RXD */}
+              {/* Nano D11 -> Voltage Divider -> Core2 GPIO13 RXD */}
               <path
                 d="M 510 426 L 566 426 L 566 196"
                 fill="none"
@@ -282,16 +282,16 @@ export function WiringDiagramView() {
               <text x="566" y="182" textAnchor="middle" className="fill-blue-700 text-[9px] font-mono font-semibold">
                 1kΩ
               </text>
-              {/* Wire from 1k to HC-05 RXD */}
+              {/* Wire from 1k to Core2 GPIO13 RXD */}
               <path
-                d="M 552 162 L 510 162"
+                d="M 552 158 L 514 158"
                 fill="none"
                 stroke="#2563EB"
                 strokeWidth="2"
               />
               {/* 2k Resistor to GND */}
               <path
-                d="M 534 162 L 534 198"
+                d="M 534 158 L 534 198"
                 fill="none"
                 stroke="#0F172A"
                 strokeWidth="1.5"
@@ -378,7 +378,7 @@ export function WiringDiagramView() {
                 const y = 278 + i * 16;
                 const relayY = 128 + i * 38;
                 const elbowX = 594 - i * 4;
-                const wireColor = ch.action === 'inflate' ? '#2563EB' : '#D97706';
+                const wireColor = ch.action === 'inflate' ? '#059669' : '#D97706';
 
                 return (
                   <g key={`wire-${ch.id}`}>
@@ -464,7 +464,7 @@ export function WiringDiagramView() {
 
               {RELAY_CHANNELS.map((ch, i) => {
                 const y = 128 + i * 38;
-                const wireColor = ch.action === 'inflate' ? '#2563EB' : '#D97706';
+                const wireColor = ch.action === 'inflate' ? '#059669' : '#D97706';
 
                 return (
                   <g key={`solenoid-${ch.id}`}>
@@ -513,10 +513,10 @@ export function WiringDiagramView() {
         {/* Pinout Table */}
         <div className="lg:col-span-6 bg-white border border-slate-200 rounded-xl p-5">
           <h3 className="text-sm font-semibold text-slate-900">
-            Arduino Nano Pinout Matrix
+            Arduino Nano &amp; M5 Core2 AWS Pinout Matrix
           </h3>
           <p className="text-xs text-slate-500 mt-0.5 pb-3 border-b border-slate-100">
-            Exact pin assignments matching the firmware sketch
+            Exact pin assignments matching both firmware sketches
           </p>
 
           <div className="overflow-x-auto mt-2">
@@ -542,8 +542,8 @@ export function WiringDiagramView() {
                       <span
                         className={
                           ch.action === 'inflate'
-                            ? 'text-blue-600 font-medium'
-                            : 'text-amber-600 font-medium'
+                            ? 'text-emerald-700 font-medium'
+                            : 'text-amber-700 font-medium'
                         }
                       >
                         {ch.action === 'inflate' ? 'Inflate Valve' : 'Deflate Valve'}
@@ -555,16 +555,22 @@ export function WiringDiagramView() {
                   <td className="py-2 pr-3 font-mono font-semibold text-emerald-700">
                     D10
                   </td>
-                  <td className="py-2 pr-3 font-mono text-slate-700">HC-05 TXD</td>
-                  <td className="py-2 text-slate-700">SoftwareSerial RX (Direct)</td>
+                  <td className="py-2 pr-3 font-mono text-slate-700">
+                    Core2 GPIO14 (Port C)
+                  </td>
+                  <td className="py-2 text-slate-700">
+                    Nano SoftwareSerial RX ← M5Core2 TXD (Direct 3.3V)
+                  </td>
                 </tr>
                 <tr className="hover:bg-slate-50">
                   <td className="py-2 pr-3 font-mono font-semibold text-blue-600">
                     D11
                   </td>
-                  <td className="py-2 pr-3 font-mono text-slate-700">HC-05 RXD</td>
+                  <td className="py-2 pr-3 font-mono text-slate-700">
+                    Core2 GPIO13 (Port C)
+                  </td>
                   <td className="py-2 text-slate-700">
-                    SoftwareSerial TX (via 1kΩ / 2kΩ Divider)
+                    Nano SoftwareSerial TX → 1kΩ / 2kΩ Divider → M5Core2 RXD
                   </td>
                 </tr>
               </tbody>
@@ -604,10 +610,10 @@ export function WiringDiagramView() {
               Critical Automotive Wiring Notes
             </div>
             <p>
-              1. Remove the <span className="font-mono">JD-VCC / VCC</span> jumper on the 8-relay board and supply <span className="font-mono">JD-VCC</span> directly from the 5V buck converter so energizing 4 relays simultaneously never browns out the Arduino Nano.
+              1. Protect M5Stack Core2 AWS <span className="font-mono">GPIO13</span> (3.3V ESP32 input) using the <span className="font-mono">1kΩ / 2kΩ</span> divider on Nano <span className="font-mono">D11 TX</span>, and keep a shared ground between the Nano and Core2 Port C.
             </p>
             <p>
-              2. Install <span className="font-mono">1N4007</span> flyback diodes across each 12V solenoid coil (cathode stripe to +12V) to eliminate inductive kickback resets.
+              2. Remove the <span className="font-mono">JD-VCC / VCC</span> jumper on the 8-relay board and feed <span className="font-mono">JD-VCC</span> directly from the 5V buck converter, plus install <span className="font-mono">1N4007</span> flyback diodes across each 12V solenoid coil.
             </p>
           </div>
         </div>
