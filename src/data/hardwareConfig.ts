@@ -410,8 +410,8 @@ export function generateM5Core2Sketch(config: M5Core2SketchConfig): string {
  *   - Baud / Frame: ${config.baudRate} baud, SERIAL_8N1
  *
  * Bluetooth    : BLE Nordic UART Service advertised as "${btName}"
- * Onboard LED  : Pulses onboard Core2 green LED & AWS GPIO25 LED on every Bluetooth command RX
- * Touch UI     : 4 compact 118x44 buttons (Green UP, Light Brown DOWN) + Live BT & UART Status
+ * Onboard LED  : GPIO25 AWS LED glows solid BLUE when Bluetooth is connected (bright pulse on RX)
+ * Touch UI     : 4 compact 104x36 buttons (Front = Green, Rear = Light Brown)
  */
 
 #include <M5Unified.h>
@@ -446,10 +446,10 @@ bool nanoLinkOk = false;
 unsigned long lastNanoPingMs = 0;
 int activeTouchIndex = -1;
 
-bool btLedActive = false;
-unsigned long btLedOffMs = 0;
+bool btLedPulseActive = false;
+unsigned long btLedPulseEndMs = 0;
 
-// Compact 2x2 Touch Button Layout (320x240 IPS Display, 28px margins & gap)
+// Compact 2x2 Touch Button Layout (320x240 IPS Display, 40px margins, 32px gap)
 struct TouchBtn {
   int x, y, w, h;
   const char* label;
@@ -458,42 +458,61 @@ struct TouchBtn {
   uint16_t activeColor;
 };
 
-// RGB565 colors: Green (0x1407 / 0x262B) for UP, Light Brown (0x9B69 / 0xBC6D) for DOWN
+// RGB565 colors: Front buttons = Green (0x1407 / 0x262B), Rear buttons = Light Brown (0x9B69 / 0xBC6D)
 TouchBtn buttons[4] = {
-  {28,  64, 118, 44, "FRONT UP",   'F', 0x1407, 0x262B},
-  {174, 64, 118, 44, "FRONT DOWN", 'G', 0x9B69, 0xBC6D},
-  {28,  122, 118, 44, "REAR UP",   'R', 0x1407, 0x262B},
-  {174, 122, 118, 44, "REAR DOWN", 'S', 0x9B69, 0xBC6D}
+  {40,  70, 104, 36, "FRONT UP",   'F', 0x1407, 0x262B},
+  {176, 70, 104, 36, "FRONT DOWN", 'G', 0x1407, 0x262B},
+  {40,  118, 104, 36, "REAR UP",   'R', 0x9B69, 0xBC6D},
+  {176, 118, 104, 36, "REAR DOWN", 'S', 0x9B69, 0xBC6D}
 };
 
 void forwardToNano(char cmd) {
   Serial2.write((uint8_t)cmd);
 }
 
+void sendBleNotify(const String& line) {
+  if (btConnected && pTxCharacteristic != nullptr) {
+    String packet = line + "\\n";
+    pTxCharacteristic->setValue((uint8_t*)packet.c_str(), packet.length());
+    pTxCharacteristic->notify();
+  }
+}
+
+void updateOnboardBleLed() {
+  if (btConnected) {
+    // Keep onboard AWS LED illuminated solid BLUE whenever Bluetooth is connected
+    neopixelWrite(AWS_LED_PIN, 0, 80, 255);
+    M5.Power.setLed(0);
+  } else {
+    neopixelWrite(AWS_LED_PIN, 0, 0, 0);
+    M5.Power.setLed(0);
+  }
+}
+
 void pulseBtRxLed() {
   M5.Power.setLed(255);
-  neopixelWrite(AWS_LED_PIN, 0, 220, 120);
-  btLedActive = true;
-  btLedOffMs = millis() + 140UL;
+  neopixelWrite(AWS_LED_PIN, 120, 220, 255);
+  btLedPulseActive = true;
+  btLedPulseEndMs = millis() + 120UL;
 }
 
 void drawHeader() {
   // Top Title & Bluetooth Status Bar
   M5.Display.fillRect(0, 0, 320, 32, 0x10A3);
-  M5.Display.setTextSize(1.6f, 1.6f);
+  M5.Display.setTextSize(1.5f, 1.5f);
   M5.Display.setTextColor(TFT_WHITE, 0x10A3);
   M5.Display.setCursor(10, 10);
   M5.Display.print("AeroNano");
 
-  // Prominent Bluetooth Status Pill
-  uint16_t pillBg = btConnected ? 0x1407 : 0x2945;
-  uint16_t pillBorder = btConnected ? TFT_GREEN : TFT_YELLOW;
+  // Prominent Bluetooth Status Pill (Blue when connected)
+  uint16_t pillBg = btConnected ? 0x02B5 : 0x2945;
+  uint16_t pillBorder = btConnected ? 0x5DFF : TFT_YELLOW;
   uint16_t pillText = btConnected ? TFT_WHITE : TFT_YELLOW;
   M5.Display.fillRoundRect(148, 4, 162, 24, 6, pillBg);
   M5.Display.drawRoundRect(148, 4, 162, 24, 6, pillBorder);
 
   if (btConnected) {
-    M5.Display.fillCircle(161, 16, 4, TFT_GREEN);
+    M5.Display.fillCircle(161, 16, 4, 0x5DFF);
   } else {
     M5.Display.drawCircle(161, 16, 4, TFT_YELLOW);
   }
@@ -522,17 +541,17 @@ void drawButton(int idx, bool pressed) {
   uint16_t fill = pressed ? b.activeColor : b.idleColor;
   uint16_t border = pressed ? TFT_WHITE : 0xCE79;
 
-  M5.Display.fillRoundRect(b.x, b.y, b.w, b.h, 7, fill);
-  M5.Display.drawRoundRect(b.x, b.y, b.w, b.h, 7, border);
+  M5.Display.fillRoundRect(b.x, b.y, b.w, b.h, 6, fill);
+  M5.Display.drawRoundRect(b.x, b.y, b.w, b.h, 6, border);
   if (pressed) {
-    M5.Display.drawRoundRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2, 6, TFT_WHITE);
+    M5.Display.drawRoundRect(b.x + 1, b.y + 1, b.w - 2, b.h - 2, 5, TFT_WHITE);
   }
 
-  M5.Display.setTextSize(1.4f, 1.6f);
+  M5.Display.setTextSize(1.2f, 1.35f);
   M5.Display.setTextColor(TFT_WHITE, fill);
   int tw = M5.Display.textWidth(b.label);
   int tx = b.x + (b.w - tw) / 2;
-  int ty = b.y + (b.h - 13) / 2;
+  int ty = b.y + (b.h - 11) / 2;
   M5.Display.setCursor(tx < b.x + 4 ? b.x + 4 : tx, ty);
   M5.Display.print(b.label);
 }
@@ -550,7 +569,9 @@ void drawRelayStrip() {
   for (int i = 0; i < 8; i++) {
     bool on = (i < (int)stateBits.length()) && (stateBits[i] == '1');
     int bx = 10 + i * 38;
-    uint16_t bg = on ? (i % 2 == 0 ? 0x1407 : 0x9B69) : 0x18E4;
+    // Relays 1-4 (Front) green when active, Relays 5-8 (Rear) light brown when active
+    uint16_t activeBg = (i < 4) ? 0x1407 : 0x9B69;
+    uint16_t bg = on ? activeBg : 0x18E4;
     uint16_t bd = on ? TFT_WHITE : 0x4208;
     M5.Display.fillRoundRect(bx, 196, 34, 34, 5, bg);
     M5.Display.drawRoundRect(bx, 196, 34, 34, 5, bd);
@@ -571,7 +592,7 @@ class AeroServerCallbacks : public BLEServerCallbacks {
     btConnected = false;
     btStateDirty = true;
     btDisconnectSafetyStop = true;
-    server->startAdvertising();
+    BLEDevice::startAdvertising();
   }
 };
 
@@ -590,11 +611,10 @@ void setup() {
   auto cfg = M5.config();
   cfg.serial_baudrate = 115200; // USB debug monitor only
   cfg.output_power = true;      // Enables 5V Grove Port & AWS LED bus power
-  cfg.led_brightness = 0;       // Keep onboard LED off until BLE command RX pulse
+  cfg.led_brightness = 0;       // Keep green status LED off until RX pulse
   M5.begin(cfg);
 
-  M5.Power.setLed(0);
-  neopixelWrite(AWS_LED_PIN, 0, 0, 0);
+  updateOnboardBleLed();
 
   M5.Display.setRotation(1);
   M5.Display.fillScreen(TFT_BLACK);
@@ -643,19 +663,19 @@ void setup() {
 void loop() {
   M5.update();
 
-  // Turn off onboard BLE RX LED pulse after 140ms
-  if (btLedActive && (long)(millis() - btLedOffMs) >= 0) {
-    btLedActive = false;
-    M5.Power.setLed(0);
-    neopixelWrite(AWS_LED_PIN, 0, 0, 0);
+  // After a 120ms RX pulse, return onboard LED to solid BLUE (if connected) or OFF
+  if (btLedPulseActive && (long)(millis() - btLedPulseEndMs) >= 0) {
+    btLedPulseActive = false;
+    updateOnboardBleLed();
   }
 
   if (btStateDirty) {
     btStateDirty = false;
     if (btConnected != lastRenderedBtState) {
       lastRenderedBtState = btConnected;
+      updateOnboardBleLed();
       drawHeader();
-      Serial.println(btConnected ? "[BLE] Client connected" : "[BLE] Client disconnected");
+      Serial.println(btConnected ? "[BLE] Client connected (Blue LED ON)" : "[BLE] Client disconnected");
     }
     if (btDisconnectSafetyStop) {
       btDisconnectSafetyStop = false;
@@ -670,7 +690,7 @@ void loop() {
     forwardToNano('?');
   }
 
-  // 1. Forward incoming M5 Core2 BLE GATT commands -> Arduino Nano (Serial2) & pulse LED
+  // 1. Forward incoming M5 Core2 BLE GATT commands -> Arduino Nano (Serial2)
   String pendingCmds = "";
   if (bleRxQueue.length() > 0) {
     portENTER_CRITICAL(&bleMux);
@@ -682,6 +702,10 @@ void loop() {
   for (int i = 0; i < (int)pendingCmds.length(); i++) {
     char c = pendingCmds[i];
     if (c != '\\r' && c != '\\n' && c != ' ') {
+      if (c == '?') {
+        // Immediate two-way BLE connectivity verification reply back to app
+        sendBleNotify("M5:OK");
+      }
       forwardToNano(c);
       receivedBtCmd = true;
     }
@@ -701,11 +725,7 @@ void loop() {
           drawHeader();
           Serial.println("[UART2] Arduino Nano link verified");
         }
-        if (btConnected && pTxCharacteristic != nullptr) {
-          String packet = uartBuffer + "\\n";
-          pTxCharacteristic->setValue((uint8_t*)packet.c_str(), packet.length());
-          pTxCharacteristic->notify();
-        }
+        sendBleNotify(uartBuffer);
         if (uartBuffer.startsWith("STATE:") && uartBuffer.length() >= 14) {
           stateBits = uartBuffer.substring(6, 14);
           drawRelayStrip();

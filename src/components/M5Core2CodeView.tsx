@@ -52,7 +52,7 @@ export function M5Core2CodeView() {
               M5Stack Core2 AWS Bluetooth Bridge Sketch
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              ESP32 BLE GATT (Nordic UART) + 2.0&quot; Touchscreen Controls · Bridges Bluetooth commands to Arduino Nano via Port C UART
+              ESP32 BLE GATT (Nordic UART) · Blue onboard LED when connected · Front (Green) &amp; Rear (Light Brown) touch buttons
             </p>
           </div>
 
@@ -180,7 +180,7 @@ export function M5Core2CodeView() {
                 Install <span className="font-mono text-slate-900">M5Unified</span> (and its <span className="font-mono text-slate-900">M5GFX</span> dependency when prompted) from Arduino Library Manager — avoid the legacy <span className="font-mono text-slate-900">M5Core2</span> library which fails on ESP32 Core 3.x with <span className="font-mono text-slate-900">rom/miniz.h</span>.
               </li>
               <li>
-                Connect Port C (Blue Grove): <span className="font-mono text-slate-900">White (GPIO14 TX)</span> → Nano <span className="font-mono text-slate-900">D10</span>, and <span className="font-mono text-slate-900">Yellow (GPIO13 RX)</span> ← <span className="font-mono text-slate-900">1kΩ / 2kΩ</span> divider ← Nano <span className="font-mono text-slate-900">D11</span>. The LCD shows <span className="font-mono text-slate-900">NANO UART: OK</span> once verified.
+                Connect Port C (Blue Grove): <span className="font-mono text-slate-900">White (GPIO14 TX)</span> → Nano <span className="font-mono text-slate-900">D10</span>, and <span className="font-mono text-slate-900">Yellow (GPIO13 RX)</span> ← <span className="font-mono text-slate-900">1kΩ / 2kΩ</span> divider ← Nano <span className="font-mono text-slate-900">D11</span>. Onboard LED turns solid <strong>blue</strong> when the app connects over Bluetooth.
               </li>
             </ol>
           </div>

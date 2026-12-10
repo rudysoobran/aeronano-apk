@@ -39,6 +39,7 @@ export function App() {
     activeLowLogic,
     setActiveLowLogic,
     bluetoothConnected,
+    bluetoothVerified,
     connectedDeviceName,
     isConnecting,
     bluetoothError,
@@ -53,6 +54,7 @@ export function App() {
     deletePreset,
     connectBluetooth,
     disconnectBluetooth,
+    verifyBluetoothConnection,
     clearLogs,
   } = useSuspensionController();
 
@@ -181,14 +183,26 @@ export function App() {
 
           <div className="flex items-center gap-2.5 shrink-0">
             {bluetoothConnected ? (
-              <button
-                type="button"
-                onClick={disconnectBluetooth}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-emerald-200 bg-emerald-50 text-xs font-medium text-emerald-800 hover:bg-emerald-100 transition-colors whitespace-nowrap"
-              >
-                <Bluetooth className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                <span>{connectedDeviceName ?? 'M5 Core2'} · Disconnect</span>
-              </button>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={disconnectBluetooth}
+                  className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-blue-300 bg-blue-50 text-xs font-medium text-blue-950 hover:bg-blue-100 transition-colors whitespace-nowrap"
+                >
+                  <Bluetooth className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                  <span>
+                    {connectedDeviceName ?? 'M5 Core2'} ·{' '}
+                    {bluetoothVerified ? 'Verified' : 'Verifying...'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void verifyBluetoothConnection()}
+                  className="px-2.5 py-2 rounded-lg border border-emerald-300 bg-emerald-100 text-xs font-medium text-emerald-950 hover:bg-emerald-200 transition-colors whitespace-nowrap"
+                >
+                  Verify
+                </button>
+              </div>
             ) : (
               <button
                 type="button"
