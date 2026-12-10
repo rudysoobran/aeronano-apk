@@ -18,6 +18,7 @@
     "android:apk": "npm run android:sync && cd android && ./gradlew assembleDebug"
   },
   "dependencies": {
+    "@capacitor-community/bluetooth-le": "^7",
     "@capacitor/android": "7",
     "@capacitor/cli": "7",
     "@capacitor/core": "7",

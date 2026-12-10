@@ -38,9 +38,11 @@ export function App() {
     setControlMode,
     activeLowLogic,
     setActiveLowLogic,
-    serialConnected,
-    serialError,
-    serialLogs,
+    bluetoothConnected,
+    connectedDeviceName,
+    isConnecting,
+    bluetoothError,
+    bluetoothLogs,
     activeRelayCount,
     setSingleRelay,
     setWheelAction,
@@ -49,8 +51,8 @@ export function App() {
     applyPreset,
     saveCurrentAsPreset,
     deletePreset,
-    connectSerial,
-    disconnectSerial,
+    connectBluetooth,
+    disconnectBluetooth,
     clearLogs,
   } = useSuspensionController();
 
@@ -178,23 +180,26 @@ export function App() {
           </div>
 
           <div className="flex items-center gap-2.5 shrink-0">
-            {serialConnected ? (
+            {bluetoothConnected ? (
               <button
                 type="button"
-                onClick={disconnectSerial}
+                onClick={disconnectBluetooth}
                 className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-emerald-200 bg-emerald-50 text-xs font-medium text-emerald-800 hover:bg-emerald-100 transition-colors whitespace-nowrap"
               >
                 <Bluetooth className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                <span>M5 Core2 Connected · Disconnect</span>
+                <span>{connectedDeviceName ?? 'M5 Core2'} · Disconnect</span>
               </button>
             ) : (
               <button
                 type="button"
-                onClick={connectSerial}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-emerald-300 bg-emerald-100 text-xs font-medium text-emerald-950 hover:bg-emerald-200 transition-colors whitespace-nowrap"
+                onClick={connectBluetooth}
+                disabled={isConnecting}
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-emerald-300 bg-emerald-100 text-xs font-medium text-emerald-950 hover:bg-emerald-200 disabled:opacity-60 transition-colors whitespace-nowrap"
               >
                 <Bluetooth className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                <span>Connect M5 Core2 / USB</span>
+                <span>
+                  {isConnecting ? 'Scanning M5 Core2...' : 'Connect M5 Core2 Bluetooth'}
+                </span>
               </button>
             )}
 
@@ -209,10 +214,10 @@ export function App() {
           </div>
         </header>
 
-        {/* Optional Serial Browser Notice / Error Banner */}
-        {serialError && (
+        {/* Optional Bluetooth Notice / Error Banner */}
+        {bluetoothError && (
           <div className="mx-4 sm:mx-6 mt-4 p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center justify-between gap-3">
-            <span>{serialError}</span>
+            <span>{bluetoothError}</span>
             <span className="font-mono text-amber-700 shrink-0">
               Simulator Active
             </span>
@@ -471,12 +476,12 @@ export function App() {
                 </div>
               </div>
 
-              {/* 8-Channel Relay Bank & Live Serial Command Stream */}
+              {/* 8-Channel Relay Bank & Live M5 Core2 Bluetooth Command Stream */}
               <RelayBankPanel
                 relays={relays}
                 activeLowLogic={activeLowLogic}
                 onToggleRelay={setSingleRelay}
-                serialLogs={serialLogs}
+                bluetoothLogs={bluetoothLogs}
                 onClearLogs={clearLogs}
               />
             </>

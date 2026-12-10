@@ -218,7 +218,7 @@ export function WiringDiagramView() {
                 M5Stack Core2 AWS
               </text>
               <text x="320" y="80" className="fill-emerald-700 text-[10px] font-mono">
-                ESP32 BT SPP · Port C Grove
+                ESP32 BLE UART · Port C Grove
               </text>
 
               {/* Pins on M5Core2 Port C */}

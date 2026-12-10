@@ -1,13 +1,13 @@
 import { ChevronDown, ChevronUp, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { RELAY_CHANNELS } from '../data/hardwareConfig';
-import type { RelayIndex, SerialLogEntry } from '../types/suspension';
+import type { BluetoothLogEntry, RelayIndex } from '../types/suspension';
 
 interface RelayBankPanelProps {
   relays: Record<RelayIndex, boolean>;
   activeLowLogic: boolean;
   onToggleRelay: (id: RelayIndex, active: boolean) => void;
-  serialLogs: SerialLogEntry[];
+  bluetoothLogs: BluetoothLogEntry[];
   onClearLogs: () => void;
 }
 
@@ -15,7 +15,7 @@ export function RelayBankPanel({
   relays,
   activeLowLogic,
   onToggleRelay,
-  serialLogs,
+  bluetoothLogs,
   onClearLogs,
 }: RelayBankPanelProps) {
   const [showLog, setShowLog] = useState(false);
@@ -37,7 +37,7 @@ export function RelayBankPanel({
           onClick={() => setShowLog((v) => !v)}
           className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-emerald-300 bg-emerald-100 text-xs font-medium text-emerald-950 hover:bg-emerald-200 transition-colors whitespace-nowrap"
         >
-          <span>Serial Monitor ({serialLogs.length})</span>
+          <span>Bluetooth Monitor ({bluetoothLogs.length})</span>
           {showLog ? (
             <ChevronUp className="w-3.5 h-3.5" />
           ) : (
@@ -80,12 +80,12 @@ export function RelayBankPanel({
         })}
       </div>
 
-      {/* Expandable HC-05 / USB Serial Command Log */}
+      {/* Expandable M5 Core2 Bluetooth Command Log */}
       {showLog && (
         <div className="mt-3 pt-3 border-t border-slate-100">
           <div className="flex items-center justify-between pb-2">
             <span className="text-xs font-medium text-slate-700">
-              M5 Core2 AWS · 9600 Baud Command Stream
+              M5 Core2 AWS · BLE GATT Command Stream
             </span>
             <button
               type="button"
@@ -97,12 +97,12 @@ export function RelayBankPanel({
             </button>
           </div>
           <div className="max-h-36 overflow-y-auto divide-y divide-slate-100 font-mono text-xs">
-            {serialLogs.length === 0 ? (
+            {bluetoothLogs.length === 0 ? (
               <div className="py-4 text-center text-slate-400">
                 No commands transmitted yet.
               </div>
             ) : (
-              serialLogs.map((entry) => (
+              bluetoothLogs.map((entry) => (
                 <div
                   key={entry.id}
                   className="py-1.5 flex items-baseline gap-2.5 text-[11px]"

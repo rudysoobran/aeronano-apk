@@ -34,7 +34,7 @@ export interface RidePreset {
   targetPsi: Record<WheelId, number>;
 }
 
-export interface SerialLogEntry {
+export interface BluetoothLogEntry {
   id: string;
   timestamp: string;
   direction: 'TX' | 'RX' | 'SYS';

@@ -6,6 +6,10 @@ import type {
   WheelId,
 } from '../types/suspension';
 
+export const M5CORE2_BLE_SERVICE_UUID = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+export const M5CORE2_BLE_RX_CHAR_UUID = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
+export const M5CORE2_BLE_TX_CHAR_UUID = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+
 export const RELAY_CHANNELS: RelayChannel[] = [
   {
     id: 1,
@@ -187,9 +191,9 @@ export interface BomItem {
 export const HARDWARE_BOM: BomItem[] = [
   {
     part: 'M5Stack Core2 for AWS',
-    spec: 'ESP32-D0WDQ6-V3, built-in Bluetooth Classic SPP & 2.0" Touch LCD',
+    spec: 'ESP32-D0WDQ6-V3, built-in BLE GATT UART & 2.0" Touch LCD',
     qty: '1',
-    notes: 'Replaces HC-05: acts as Bluetooth bridge & cockpit screen via Port C (GPIO13/14).',
+    notes: 'Acts as wireless M5 Core2 Bluetooth bridge & cockpit screen via Port C (GPIO13/14).',
   },
   {
     part: 'Arduino Nano V3',
@@ -369,19 +373,7 @@ void loop() {
       handleCommand(c);
     }
   }
-${
-  config.useSoftwareSerial
-    ? `
-  // Also accept commands over USB Serial for bench testing
-  while (Serial.available() > 0) {
-    char c = (char)Serial.read();
-    if (c != '\\r' && c != '\\n' && c != ' ') {
-      handleCommand(c);
-    }
-  }
-`
-    : ''
-}
+
   // Fail-safe Watchdog: closes valves if any relay remains active beyond timeout
   if (WATCHDOG_TIMEOUT_MS > 0 && (millis() - lastCommandMillis > WATCHDOG_TIMEOUT_MS)) {
     bool anyActive = false;
@@ -405,27 +397,41 @@ export function generateM5Core2Sketch(config: M5Core2SketchConfig): string {
   const btName = config.bluetoothName.trim() || 'AeroNano-M5Core2';
 
   return `/*
- * AeroNano 8-Channel Airlift — M5Stack Core2 AWS Bluetooth Interface
+ * AeroNano 8-Channel Airlift — M5Stack Core2 AWS Bluetooth Interface (BLE GATT UART)
  * Target Board : M5Stack Core2 for AWS (ESP32-D0WDQ6-V3)
- * Libraries    : M5Unified + M5GFX (Library Manager) + BluetoothSerial (ESP32 Core)
- *                Uses M5Unified instead of legacy M5Core2.h to avoid ESP32 Core 3.x rom/miniz.h error
+ * Libraries    : M5Unified + M5GFX (Library Manager) + ESP32 BLE (Built into ESP32 Core)
+ *                Works directly with the AeroNano Android APK & Chrome Web Bluetooth
  * UART Link    : ${portLabel} -> RX GPIO${rxPin}, TX GPIO${txPin} @ ${config.baudRate} baud
- * Bluetooth    : Classic SPP advertised as "${btName}"
+ * Bluetooth    : BLE Nordic UART Service advertised as "${btName}"
  */
 
 #include <M5Unified.h>
-#include <BluetoothSerial.h>
+#include <BLEDevice.h>
+#include <BLEServer.h>
+#include <BLEUtils.h>
+#include <BLE2902.h>
 
-BluetoothSerial SerialBT;
+#define SERVICE_UUID           "${M5CORE2_BLE_SERVICE_UUID}"
+#define CHARACTERISTIC_UUID_RX "${M5CORE2_BLE_RX_CHAR_UUID}"
+#define CHARACTERISTIC_UUID_TX "${M5CORE2_BLE_TX_CHAR_UUID}"
 
 const int NANO_RX_PIN = ${rxPin}; // Connects via 1k/2k divider from Nano D11 TX
 const int NANO_TX_PIN = ${txPin}; // Connects directly to Nano D10 RX
 const long NANO_BAUD  = ${config.baudRate};
 const char* BT_DEVICE_NAME = "${btName}";
 
+BLEServer* pServer = nullptr;
+BLECharacteristic* pTxCharacteristic = nullptr;
+
+portMUX_TYPE bleMux = portMUX_INITIALIZER_UNLOCKED;
+String bleRxQueue = "";
+volatile bool btConnected = false;
+volatile bool btStateDirty = false;
+volatile bool btDisconnectSafetyStop = false;
+bool lastRenderedBtState = false;
+
 String stateBits = "00000000";
 String uartBuffer = "";
-bool btConnected = false;
 char activeTouchCmd = '\\0';
 
 // Touch button geometry on 320x240 M5Core2 IPS display
@@ -444,6 +450,10 @@ TouchBtn buttons[5] = {
   {216, 132, 92, 46, "ALL OFF",   'X', TFT_RED}
 };
 
+void forwardToNano(char cmd) {
+  Serial2.write(cmd);
+}
+
 void drawStatusBar() {
   M5.Display.fillRect(0, 0, 320, 34, TFT_BLACK);
   M5.Display.setTextSize(2);
@@ -453,8 +463,8 @@ void drawStatusBar() {
 
   M5.Display.setTextSize(1);
   M5.Display.setTextColor(btConnected ? TFT_GREEN : TFT_YELLOW, TFT_BLACK);
-  M5.Display.setCursor(185, 13);
-  M5.Display.print(btConnected ? "BT: CONNECTED" : "BT: ADVERTISING");
+  M5.Display.setCursor(175, 13);
+  M5.Display.print(btConnected ? "BLE: CONNECTED" : "BLE: ADVERTISING");
 }
 
 void drawRelayStrip() {
@@ -486,13 +496,34 @@ void drawButtons() {
   }
 }
 
-void forwardToNano(char cmd) {
-  Serial2.write(cmd);
-}
+class AeroServerCallbacks : public BLEServerCallbacks {
+  void onConnect(BLEServer* server) override {
+    btConnected = true;
+    btStateDirty = true;
+  }
+
+  void onDisconnect(BLEServer* server) override {
+    btConnected = false;
+    btStateDirty = true;
+    btDisconnectSafetyStop = true;
+    server->startAdvertising();
+  }
+};
+
+class AeroRxCallbacks : public BLECharacteristicCallbacks {
+  void onWrite(BLECharacteristic* pCharacteristic) override {
+    String rxValue = String(pCharacteristic->getValue().c_str());
+    if (rxValue.length() > 0) {
+      portENTER_CRITICAL(&bleMux);
+      bleRxQueue += rxValue;
+      portEXIT_CRITICAL(&bleMux);
+    }
+  }
+};
 
 void setup() {
   auto cfg = M5.config();
-  cfg.serial_baudrate = 115200;
+  cfg.serial_baudrate = 0;
   cfg.output_power = true; // Enables 5V Grove Port output on Core2 AWS
   M5.begin(cfg);
 
@@ -501,16 +532,38 @@ void setup() {
 
   Serial2.begin(NANO_BAUD, SERIAL_8N1, NANO_RX_PIN, NANO_TX_PIN);
 
-  if (!SerialBT.begin(BT_DEVICE_NAME)) {
-    M5.Display.setTextColor(TFT_RED, TFT_BLACK);
-    M5.Display.setCursor(10, 44);
-    M5.Display.println("Bluetooth init failed!");
-  }
+  // Initialize ESP32 BLE GATT Nordic UART Service
+  BLEDevice::init(BT_DEVICE_NAME);
+  pServer = BLEDevice::createServer();
+  pServer->setCallbacks(new AeroServerCallbacks());
+
+  BLEService* pService = pServer->createService(SERVICE_UUID);
+
+  pTxCharacteristic = pService->createCharacteristic(
+    CHARACTERISTIC_UUID_TX,
+    BLECharacteristic::PROPERTY_NOTIFY
+  );
+  pTxCharacteristic->addDescriptor(new BLE2902());
+
+  BLECharacteristic* pRxCharacteristic = pService->createCharacteristic(
+    CHARACTERISTIC_UUID_RX,
+    BLECharacteristic::PROPERTY_WRITE | BLECharacteristic::PROPERTY_WRITE_NR
+  );
+  pRxCharacteristic->setCallbacks(new AeroRxCallbacks());
+
+  pService->start();
+
+  BLEAdvertising* pAdvertising = BLEDevice::getAdvertising();
+  pAdvertising->addServiceUUID(SERVICE_UUID);
+  pAdvertising->setScanResponse(true);
+  pAdvertising->setMinPreferred(0x06);
+  pAdvertising->setMinPreferred(0x12);
+  BLEDevice::startAdvertising();
 
   M5.Display.setTextSize(1);
   M5.Display.setTextColor(TFT_CYAN, TFT_BLACK);
   M5.Display.setCursor(12, 44);
-  M5.Display.printf("BT: %s | Port: RX%d TX%d @ %ld", BT_DEVICE_NAME, NANO_RX_PIN, NANO_TX_PIN, NANO_BAUD);
+  M5.Display.printf("BLE: %s | Port: RX%d TX%d @ %ld", BT_DEVICE_NAME, NANO_RX_PIN, NANO_TX_PIN, NANO_BAUD);
 
   drawStatusBar();
   drawButtons();
@@ -521,42 +574,45 @@ void setup() {
 void loop() {
   M5.update();
 
-  bool nowConnected = SerialBT.hasClient();
-  if (nowConnected != btConnected) {
-    btConnected = nowConnected;
-    drawStatusBar();
-    if (!btConnected) {
-      // Safety stop if phone/PC disconnects mid-hold
+  if (btStateDirty) {
+    btStateDirty = false;
+    if (btConnected != lastRenderedBtState) {
+      lastRenderedBtState = btConnected;
+      drawStatusBar();
+    }
+    if (btDisconnectSafetyStop) {
+      btDisconnectSafetyStop = false;
+      // Safety stop if phone drops BLE connection mid-hold
       forwardToNano('X');
     }
   }
 
-  // 1. Forward incoming Bluetooth SPP commands -> Arduino Nano
-  while (SerialBT.available() > 0) {
-    char c = (char)SerialBT.read();
+  // 1. Forward incoming M5 Core2 BLE GATT commands -> Arduino Nano
+  String pendingCmds = "";
+  if (bleRxQueue.length() > 0) {
+    portENTER_CRITICAL(&bleMux);
+    pendingCmds = bleRxQueue;
+    bleRxQueue = "";
+    portEXIT_CRITICAL(&bleMux);
+  }
+  for (int i = 0; i < (int)pendingCmds.length(); i++) {
+    char c = pendingCmds[i];
     if (c != '\\r' && c != '\\n' && c != ' ') {
       forwardToNano(c);
     }
   }
 
-  // 2. Forward USB Serial commands -> Arduino Nano (for bench debugging)
-  while (Serial.available() > 0) {
-    char c = (char)Serial.read();
-    if (c != '\\r' && c != '\\n' && c != ' ') {
-      forwardToNano(c);
-    }
-  }
-
-  // 3. Read Arduino Nano telemetry -> Bluetooth SPP + Core2 Display
+  // 2. Read Arduino Nano telemetry -> M5 Core2 BLE Notify + IPS Display
   while (Serial2.available() > 0) {
     char c = (char)Serial2.read();
     if (c == '\\n') {
       uartBuffer.trim();
       if (uartBuffer.length() > 0) {
-        if (btConnected) {
-          SerialBT.println(uartBuffer);
+        if (btConnected && pTxCharacteristic != nullptr) {
+          String packet = uartBuffer + "\\n";
+          pTxCharacteristic->setValue((uint8_t*)packet.c_str(), packet.length());
+          pTxCharacteristic->notify();
         }
-        Serial.println(uartBuffer);
         if (uartBuffer.startsWith("STATE:") && uartBuffer.length() >= 14) {
           stateBits = uartBuffer.substring(6, 14);
           drawRelayStrip();
@@ -568,7 +624,7 @@ void loop() {
     }
   }
 
-  // 4. Local M5Core2 Touchscreen Momentary Controls
+  // 3. Local M5Core2 Touchscreen Momentary Controls
   auto t = M5.Touch.getDetail();
   if (t.isPressed()) {
     if (activeTouchCmd == '\\0') {

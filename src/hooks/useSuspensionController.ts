@@ -1,10 +1,23 @@
+import { Capacitor } from '@capacitor/core';
+import {
+  BleClient,
+  dataViewToText,
+  textToDataView,
+} from '@capacitor-community/bluetooth-le';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { DEFAULT_PRESETS, RELAY_CHANNELS, WHEEL_META } from '../data/hardwareConfig';
+import {
+  DEFAULT_PRESETS,
+  M5CORE2_BLE_RX_CHAR_UUID,
+  M5CORE2_BLE_SERVICE_UUID,
+  M5CORE2_BLE_TX_CHAR_UUID,
+  RELAY_CHANNELS,
+  WHEEL_META,
+} from '../data/hardwareConfig';
 import type {
+  BluetoothLogEntry,
   ControlMode,
   RelayIndex,
   RidePreset,
-  SerialLogEntry,
   ValveAction,
   WheelId,
 } from '../types/suspension';
@@ -12,19 +25,6 @@ import type {
 const PRESETS_STORAGE_KEY = 'aeronano_presets_v1';
 const PSI_STORAGE_KEY = 'aeronano_psi_v1';
 const MAX_PSI = 140;
-
-interface SerialPortLike {
-  open: (options: { baudRate: number }) => Promise<void>;
-  close: () => Promise<void>;
-  readable: ReadableStream<Uint8Array> | null;
-  writable: WritableStream<Uint8Array> | null;
-}
-
-interface NavigatorWithSerial extends Navigator {
-  serial?: {
-    requestPort: () => Promise<SerialPortLike>;
-  };
-}
 
 function nowTime(): string {
   const d = new Date();
@@ -89,29 +89,27 @@ export function useSuspensionController() {
   const [controlMode, setControlMode] = useState<ControlMode>('momentary');
   const [activeLowLogic, setActiveLowLogic] = useState<boolean>(true);
   const [tankPsi, setTankPsi] = useState<number>(148);
-  const [serialConnected, setSerialConnected] = useState<boolean>(false);
-  const [serialError, setSerialError] = useState<string | null>(null);
-  const [serialLogs, setSerialLogs] = useState<SerialLogEntry[]>([
+  const [bluetoothConnected, setBluetoothConnected] = useState<boolean>(false);
+  const [connectedDeviceName, setConnectedDeviceName] = useState<string | null>(null);
+  const [isConnecting, setIsConnecting] = useState<boolean>(false);
+  const [bluetoothError, setBluetoothError] = useState<string | null>(null);
+  const [bluetoothLogs, setBluetoothLogs] = useState<BluetoothLogEntry[]>([
     {
       id: 'init-1',
       timestamp: nowTime(),
       direction: 'SYS',
       payload: 'READY',
-      note: 'Bench simulator active. Pair M5 Core2 AWS Bluetooth SPP / USB port via Web Serial for live hardware control.',
+      note: 'Bench simulator active. Tap "Connect M5 Core2 Bluetooth" to pair wirelessly over BLE GATT.',
     },
   ]);
 
-  const portRef = useRef<SerialPortLike | null>(null);
-  const writerRef = useRef<WritableStreamDefaultWriter<Uint8Array> | null>(null);
-  const readerCancelRef = useRef<(() => Promise<void>) | null>(null);
+  const deviceIdRef = useRef<string | null>(null);
+  const rxBufferRef = useRef<string>('');
   const targetPresetRef = useRef<Record<WheelId, number> | null>(null);
 
-  const webSerialSupported =
-    typeof navigator !== 'undefined' && 'serial' in navigator;
-
   const appendLog = useCallback(
-    (direction: SerialLogEntry['direction'], payload: string, note: string) => {
-      setSerialLogs((prev) => [
+    (direction: BluetoothLogEntry['direction'], payload: string, note: string) => {
+      setBluetoothLogs((prev) => [
         {
           id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
           timestamp: nowTime(),
@@ -128,14 +126,29 @@ export function useSuspensionController() {
   const transmitCommand = useCallback(
     async (cmdChar: string, note: string) => {
       appendLog('TX', cmdChar, note);
-      if (writerRef.current) {
+      const deviceId = deviceIdRef.current;
+      if (!deviceId) return;
+
+      const payload = textToDataView(cmdChar);
+      try {
+        await BleClient.writeWithoutResponse(
+          deviceId,
+          M5CORE2_BLE_SERVICE_UUID,
+          M5CORE2_BLE_RX_CHAR_UUID,
+          payload
+        );
+      } catch {
         try {
-          const encoder = new TextEncoder();
-          await writerRef.current.write(encoder.encode(cmdChar));
+          await BleClient.write(
+            deviceId,
+            M5CORE2_BLE_SERVICE_UUID,
+            M5CORE2_BLE_RX_CHAR_UUID,
+            payload
+          );
         } catch (err) {
-          const message = err instanceof Error ? err.message : 'Write failed';
-          setSerialError(message);
-          appendLog('SYS', 'ERR', `Serial write error: ${message}`);
+          const message = err instanceof Error ? err.message : 'Bluetooth write failed';
+          setBluetoothError(message);
+          appendLog('SYS', 'ERR', `BLE write error: ${message}`);
         }
       }
     },
@@ -158,6 +171,17 @@ export function useSuspensionController() {
       // ignore
     }
   }, [presets]);
+
+  // Clean up active BLE connection on unmount
+  useEffect(() => {
+    return () => {
+      const deviceId = deviceIdRef.current;
+      if (deviceId) {
+        deviceIdRef.current = null;
+        void BleClient.disconnect(deviceId).catch(() => {});
+      }
+    };
+  }, []);
 
   // Simulate realistic bag PSI change & tank pressure while relays are energized
   useEffect(() => {
@@ -211,10 +235,7 @@ export function useSuspensionController() {
             }
           });
 
-          setRelays((rPrev) => {
-            const merged = { ...rPrev, ...updates };
-            return merged;
-          });
+          setRelays((rPrev) => ({ ...rPrev, ...updates }));
 
           if (allReached) {
             targetPresetRef.current = null;
@@ -229,7 +250,7 @@ export function useSuspensionController() {
         if (consumedAir > 0) {
           return Number(Math.max(85, prevTank - consumedAir).toFixed(1));
         }
-        // Compressor auto-recovers tank up to 150 PSI when below 135 PSI
+        // Compressor auto-recovers tank up to 150 PSI when below 150 PSI
         if (prevTank < 150) {
           return Number(Math.min(150, prevTank + 0.45).toFixed(1));
         }
@@ -421,105 +442,116 @@ export function useSuspensionController() {
     setActivePresetId((curr) => (curr === id ? null : curr));
   }, []);
 
-  const connectSerial = useCallback(async () => {
-    setSerialError(null);
-    const nav = navigator as NavigatorWithSerial;
-    if (!nav.serial) {
-      setSerialError(
-        'Web Serial is not supported in this browser. Use Chrome or Edge on desktop, or copy the Arduino sketch for your Bluetooth terminal app.'
-      );
-      return;
-    }
+  const handleIncomingNotification = useCallback(
+    (value: DataView) => {
+      const chunk = dataViewToText(value);
+      if (!chunk) return;
+      rxBufferRef.current += chunk;
+      const lines = rxBufferRef.current.split(/\r?\n/);
+      rxBufferRef.current = lines.pop() ?? '';
+
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+        appendLog('RX', trimmed, 'M5 Core2 AWS Bluetooth telemetry');
+        if (trimmed.startsWith('STATE:') && trimmed.length >= 14) {
+          const bits = trimmed.slice(6, 14);
+          setRelays({
+            1: bits[0] === '1',
+            2: bits[1] === '1',
+            3: bits[2] === '1',
+            4: bits[3] === '1',
+            5: bits[4] === '1',
+            6: bits[5] === '1',
+            7: bits[6] === '1',
+            8: bits[7] === '1',
+          });
+        }
+      }
+    },
+    [appendLog]
+  );
+
+  const connectBluetooth = useCallback(async () => {
+    setBluetoothError(null);
+    setIsConnecting(true);
 
     try {
-      const port = await nav.serial.requestPort();
-      await port.open({ baudRate: 9600 });
-      portRef.current = port;
+      await BleClient.initialize({ androidNeverForLocation: true });
 
-      if (port.writable) {
-        writerRef.current = port.writable.getWriter();
+      if (Capacitor.isNativePlatform()) {
+        const enabled = await BleClient.isEnabled();
+        if (!enabled) {
+          await BleClient.requestEnable();
+        }
       }
 
-      if (port.readable) {
-        const reader = port.readable.getReader();
-        const decoder = new TextDecoder();
-        let buffer = '';
+      const device = await BleClient.requestDevice({
+        services: [M5CORE2_BLE_SERVICE_UUID],
+      });
 
-        readerCancelRef.current = async () => {
-          try {
-            await reader.cancel();
-            reader.releaseLock();
-          } catch {
-            // ignore
-          }
-        };
+      await BleClient.connect(device.deviceId, () => {
+        deviceIdRef.current = null;
+        rxBufferRef.current = '';
+        setBluetoothConnected(false);
+        setConnectedDeviceName(null);
+        appendLog('SYS', 'LOST', 'M5 Core2 Bluetooth connection closed');
+      });
 
-        void (async () => {
-          try {
-            while (true) {
-              const { value, done } = await reader.read();
-              if (done) break;
-              if (value) {
-                buffer += decoder.decode(value, { stream: true });
-                const lines = buffer.split(/\r?\n/);
-                buffer = lines.pop() ?? '';
-                for (const line of lines) {
-                  const trimmed = line.trim();
-                  if (!trimmed) continue;
-                  appendLog('RX', trimmed, 'M5 Core2 AWS / Nano response');
-                  if (trimmed.startsWith('STATE:') && trimmed.length >= 14) {
-                    const bits = trimmed.slice(6, 14);
-                    setRelays({
-                      1: bits[0] === '1',
-                      2: bits[1] === '1',
-                      3: bits[2] === '1',
-                      4: bits[3] === '1',
-                      5: bits[4] === '1',
-                      6: bits[5] === '1',
-                      7: bits[6] === '1',
-                      8: bits[7] === '1',
-                    });
-                  }
-                }
-              }
-            }
-          } catch {
-            // stream closed
-          }
-        })();
-      }
+      deviceIdRef.current = device.deviceId;
+      rxBufferRef.current = '';
 
-      setSerialConnected(true);
-      appendLog('SYS', 'OPEN', 'Connected at 9600 baud');
+      await BleClient.startNotifications(
+        device.deviceId,
+        M5CORE2_BLE_SERVICE_UUID,
+        M5CORE2_BLE_TX_CHAR_UUID,
+        handleIncomingNotification
+      );
+
+      const label = device.name || 'AeroNano-M5Core2';
+      setConnectedDeviceName(label);
+      setBluetoothConnected(true);
+      appendLog('SYS', 'BLE', `Connected to ${label}`);
       void transmitCommand('?', 'Query initial relay bank state');
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Port connection cancelled';
-      if (!msg.toLowerCase().includes('no port selected')) {
-        setSerialError(msg);
+      const msg = err instanceof Error ? err.message : 'Bluetooth connection failed';
+      const lower = msg.toLowerCase();
+      if (
+        !lower.includes('cancel') &&
+        !lower.includes('no device selected') &&
+        !lower.includes('user did not select')
+      ) {
+        if (lower.includes('web bluetooth api not available')) {
+          setBluetoothError(
+            'Web Bluetooth is unavailable in this browser. Open in Chrome/Edge over HTTPS or use the AeroNano Android APK for direct M5 Core2 Bluetooth.'
+          );
+        } else {
+          setBluetoothError(msg);
+        }
       }
-    }
-  }, [appendLog, transmitCommand]);
-
-  const disconnectSerial = useCallback(async () => {
-    try {
-      await transmitCommand('X', 'Safety shutoff before disconnect');
-      if (readerCancelRef.current) {
-        await readerCancelRef.current();
-        readerCancelRef.current = null;
-      }
-      if (writerRef.current) {
-        writerRef.current.releaseLock();
-        writerRef.current = null;
-      }
-      if (portRef.current) {
-        await portRef.current.close();
-        portRef.current = null;
-      }
-    } catch {
-      // ignore close errors
     } finally {
-      setSerialConnected(false);
-      appendLog('SYS', 'CLOSED', 'Serial port disconnected');
+      setIsConnecting(false);
+    }
+  }, [appendLog, handleIncomingNotification, transmitCommand]);
+
+  const disconnectBluetooth = useCallback(async () => {
+    const deviceId = deviceIdRef.current;
+    try {
+      if (deviceId) {
+        await transmitCommand('X', 'Safety shutoff before disconnect');
+        await BleClient.stopNotifications(
+          deviceId,
+          M5CORE2_BLE_SERVICE_UUID,
+          M5CORE2_BLE_TX_CHAR_UUID
+        ).catch(() => {});
+        await BleClient.disconnect(deviceId).catch(() => {});
+      }
+    } finally {
+      deviceIdRef.current = null;
+      rxBufferRef.current = '';
+      setBluetoothConnected(false);
+      setConnectedDeviceName(null);
+      appendLog('SYS', 'CLOSED', 'M5 Core2 Bluetooth disconnected');
     }
   }, [appendLog, transmitCommand]);
 
@@ -535,10 +567,11 @@ export function useSuspensionController() {
     setControlMode,
     activeLowLogic,
     setActiveLowLogic,
-    serialConnected,
-    serialError,
-    webSerialSupported,
-    serialLogs,
+    bluetoothConnected,
+    connectedDeviceName,
+    isConnecting,
+    bluetoothError,
+    bluetoothLogs,
     activeRelayCount,
     setSingleRelay,
     setWheelAction,
@@ -547,8 +580,8 @@ export function useSuspensionController() {
     applyPreset,
     saveCurrentAsPreset,
     deletePreset,
-    connectSerial,
-    disconnectSerial,
-    clearLogs: () => setSerialLogs([]),
+    connectBluetooth,
+    disconnectBluetooth,
+    clearLogs: () => setBluetoothLogs([]),
   };
 }

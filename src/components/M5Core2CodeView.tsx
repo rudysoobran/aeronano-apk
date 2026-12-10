@@ -52,7 +52,7 @@ export function M5Core2CodeView() {
               M5Stack Core2 AWS Bluetooth Bridge Sketch
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              ESP32 Classic Bluetooth SPP + 2.0&quot; Touchscreen Controls · Bridges commands to Arduino Nano via Port C UART
+              ESP32 BLE GATT (Nordic UART) + 2.0&quot; Touchscreen Controls · Bridges Bluetooth commands to Arduino Nano via Port C UART
             </p>
           </div>
 
@@ -187,10 +187,10 @@ export function M5Core2CodeView() {
 
           <div className="bg-white border border-slate-200 rounded-xl p-5">
             <h3 className="text-sm font-semibold text-slate-900">
-              Bluetooth Serial Command Set
+              BLE GATT Command Set
             </h3>
             <p className="text-xs text-slate-500 mt-0.5 pb-3 border-b border-slate-100">
-              Forwarded over SPP &amp; UART to Arduino Nano
+              Sent over M5 Core2 BLE &amp; forwarded via UART to Nano
             </p>
 
             <div className="overflow-x-auto mt-2">
