@@ -1,25 +1,25 @@
 import { ArrowDown, ArrowUp } from 'lucide-react';
-import { RELAY_CHANNELS, WHEEL_META } from '../data/hardwareConfig';
-import type { ControlMode, RelayIndex, ValveAction, WheelId } from '../types/suspension';
+import { AXLE_META, RELAY_CHANNELS } from '../data/hardwareConfig';
+import type { AxleId, ControlMode, RelayIndex, ValveAction } from '../types/suspension';
 
-interface WheelControlCardProps {
-  wheelId: WheelId;
+interface AxleControlCardProps {
+  axleId: AxleId;
   psi: number;
   relays: Record<RelayIndex, boolean>;
   controlMode: ControlMode;
-  onWheelAction: (wheelId: WheelId, action: ValveAction, active: boolean) => void;
+  onAxleAction: (axleId: AxleId, action: ValveAction, active: boolean) => void;
   overlay?: boolean;
 }
 
-export function WheelControlCard({
-  wheelId,
+export function AxleControlCard({
+  axleId,
   psi,
   relays,
   controlMode,
-  onWheelAction,
+  onAxleAction,
   overlay = false,
-}: WheelControlCardProps) {
-  const meta = WHEEL_META[wheelId];
+}: AxleControlCardProps) {
+  const meta = AXLE_META[axleId];
   const inflateCh = RELAY_CHANNELS.find((c) => c.id === meta.inflateRelayId)!;
   const deflateCh = RELAY_CHANNELS.find((c) => c.id === meta.deflateRelayId)!;
 
@@ -30,16 +30,16 @@ export function WheelControlCard({
 
   const handlePressStart = (action: ValveAction) => {
     if (controlMode === 'momentary') {
-      onWheelAction(wheelId, action, true);
+      onAxleAction(axleId, action, true);
     } else {
       const current = action === 'inflate' ? isInflating : isDeflating;
-      onWheelAction(wheelId, action, !current);
+      onAxleAction(axleId, action, !current);
     }
   };
 
   const handlePressEnd = (action: ValveAction) => {
     if (controlMode === 'momentary') {
-      onWheelAction(wheelId, action, false);
+      onAxleAction(axleId, action, false);
     }
   };
 

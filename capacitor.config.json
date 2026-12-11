@@ -1,6 +1,6 @@
 {
   "appId": "com.aeronano.airlift8ch",
-  "appName": "AeroNano 8CH",
+  "appName": "AirNano",
   "webDir": "dist",
   "server": {
     "androidScheme": "https"

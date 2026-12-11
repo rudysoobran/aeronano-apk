@@ -4,7 +4,7 @@ import { PROTOCOL_COMMANDS, generateM5Core2Sketch } from '../data/hardwareConfig
 import type { M5Core2SketchConfig } from '../types/suspension';
 
 export function M5Core2CodeView() {
-  const [bluetoothName, setBluetoothName] = useState<string>('AeroNano-M5Core2');
+  const [bluetoothName, setBluetoothName] = useState<string>('AirNano-M5Core2');
   const [uartPort, setUartPort] = useState<'portC' | 'portA'>('portC');
   const [baudRate, setBaudRate] = useState<number>(9600);
   const [copied, setCopied] = useState<boolean>(false);
@@ -35,7 +35,7 @@ export function M5Core2CodeView() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'aeronano_m5core2_aws.ino';
+    a.download = 'airnano_m5core2_aws.ino';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -100,7 +100,7 @@ export function M5Core2CodeView() {
               type="text"
               value={bluetoothName}
               onChange={(e) => setBluetoothName(e.target.value)}
-              placeholder="AeroNano-M5Core2"
+              placeholder="AirNano-M5Core2"
               className="w-full px-3 py-2 text-xs font-mono bg-gray-50 border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:border-emerald-600"
             />
           </div>
@@ -140,7 +140,7 @@ export function M5Core2CodeView() {
               htmlFor="m5-baud-select"
               className="block text-xs font-medium text-slate-700 mb-1.5"
             >
-              Nano UART Link Baud
+              Arduino Uno UART Baud
             </label>
             <select
               id="m5-baud-select"
@@ -159,7 +159,7 @@ export function M5Core2CodeView() {
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
         <div className="xl:col-span-8 bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
           <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-800 text-xs text-slate-400 font-mono">
-            <span>aeronano_m5core2_aws.ino</span>
+            <span>airnano_m5core2_aws.ino</span>
             <span>M5Stack Core2 AWS · ESP32</span>
           </div>
           <pre className="p-4 overflow-x-auto text-xs leading-relaxed font-mono text-slate-100 max-h-[580px] overflow-y-auto">
@@ -180,7 +180,7 @@ export function M5Core2CodeView() {
                 Install <span className="font-mono text-slate-900">M5Unified</span> (and its <span className="font-mono text-slate-900">M5GFX</span> dependency when prompted) from Arduino Library Manager — avoid the legacy <span className="font-mono text-slate-900">M5Core2</span> library which fails on ESP32 Core 3.x with <span className="font-mono text-slate-900">rom/miniz.h</span>.
               </li>
               <li>
-                Connect Port C (Blue Grove): <span className="font-mono text-slate-900">White (GPIO14 TX)</span> → Nano <span className="font-mono text-slate-900">D10</span>, and <span className="font-mono text-slate-900">Yellow (GPIO13 RX)</span> ← <span className="font-mono text-slate-900">1kΩ / 2kΩ</span> divider ← Nano <span className="font-mono text-slate-900">D11</span>. Onboard LED turns solid <strong>blue</strong> when the app connects over Bluetooth.
+                Connect Port C (Blue Grove): <span className="font-mono text-slate-900">White (GPIO14 TX)</span> → Uno <span className="font-mono text-slate-900">D10</span>, and <span className="font-mono text-slate-900">Yellow (GPIO13 RX)</span> ← <span className="font-mono text-slate-900">1kΩ / 2kΩ</span> divider ← Uno <span className="font-mono text-slate-900">D11</span>. Onboard LED turns solid <strong>blue</strong> when the app connects over Bluetooth.
               </li>
             </ol>
           </div>
@@ -190,7 +190,7 @@ export function M5Core2CodeView() {
               BLE GATT Command Set
             </h3>
             <p className="text-xs text-slate-500 mt-0.5 pb-3 border-b border-slate-100">
-              Sent over M5 Core2 BLE &amp; forwarded via UART to Nano
+              Sent over M5 Core2 BLE &amp; forwarded via UART to Arduino Uno
             </p>
 
             <div className="overflow-x-auto mt-2">

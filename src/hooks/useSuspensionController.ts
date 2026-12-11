@@ -8,24 +8,24 @@ import {
 } from '@capacitor-community/bluetooth-le';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  AXLE_META,
   DEFAULT_PRESETS,
   M5CORE2_BLE_RX_CHAR_UUID,
   M5CORE2_BLE_SERVICE_UUID,
   M5CORE2_BLE_TX_CHAR_UUID,
   RELAY_CHANNELS,
-  WHEEL_META,
 } from '../data/hardwareConfig';
 import type {
+  AxleId,
   BluetoothLogEntry,
   ControlMode,
   RelayIndex,
   RidePreset,
   ValveAction,
-  WheelId,
 } from '../types/suspension';
 
-const PRESETS_STORAGE_KEY = 'aeronano_presets_v1';
-const PSI_STORAGE_KEY = 'aeronano_psi_v1';
+const PRESETS_STORAGE_KEY = 'airnano_presets_4ch_v1';
+const PSI_STORAGE_KEY = 'airnano_psi_4ch_v1';
 const BLE_DEVICE_STORAGE_KEY = 'aeronano_ble_device_v1';
 const MAX_PSI = 140;
 
@@ -34,29 +34,22 @@ function nowTime(): string {
   return d.toTimeString().slice(0, 8);
 }
 
-function loadInitialPsi(): Record<WheelId, number> {
+function loadInitialPsi(): Record<AxleId, number> {
   try {
     const raw = localStorage.getItem(PSI_STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as Partial<Record<WheelId, number>>;
-      if (
-        typeof parsed.FL === 'number' &&
-        typeof parsed.FR === 'number' &&
-        typeof parsed.RL === 'number' &&
-        typeof parsed.RR === 'number'
-      ) {
+      const parsed = JSON.parse(raw) as Partial<Record<AxleId, number>>;
+      if (typeof parsed.front === 'number' && typeof parsed.rear === 'number') {
         return {
-          FL: Math.max(0, Math.min(MAX_PSI, parsed.FL)),
-          FR: Math.max(0, Math.min(MAX_PSI, parsed.FR)),
-          RL: Math.max(0, Math.min(MAX_PSI, parsed.RL)),
-          RR: Math.max(0, Math.min(MAX_PSI, parsed.RR)),
+          front: Math.max(0, Math.min(MAX_PSI, parsed.front)),
+          rear: Math.max(0, Math.min(MAX_PSI, parsed.rear)),
         };
       }
     }
   } catch {
     // ignore storage errors
   }
-  return { FL: 72, FR: 72, RL: 64, RR: 64 };
+  return { front: 72, rear: 64 };
 }
 
 function loadInitialPresets(): RidePreset[] {
@@ -64,7 +57,16 @@ function loadInitialPresets(): RidePreset[] {
     const raw = localStorage.getItem(PRESETS_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as RidePreset[];
-      if (Array.isArray(parsed) && parsed.length > 0) {
+      if (
+        Array.isArray(parsed) &&
+        parsed.length > 0 &&
+        parsed.every(
+          (p) =>
+            p.targetPsi &&
+            typeof p.targetPsi.front === 'number' &&
+            typeof p.targetPsi.rear === 'number'
+        )
+      ) {
         return parsed;
       }
     }
@@ -106,13 +108,9 @@ export function useSuspensionController() {
     2: false,
     3: false,
     4: false,
-    5: false,
-    6: false,
-    7: false,
-    8: false,
   });
 
-  const [wheelPsi, setWheelPsi] = useState<Record<WheelId, number>>(loadInitialPsi);
+  const [axlePsi, setAxlePsi] = useState<Record<AxleId, number>>(loadInitialPsi);
   const [presets, setPresets] = useState<RidePreset[]>(loadInitialPresets);
   const [activePresetId, setActivePresetId] = useState<string | null>(null);
   const [controlMode, setControlMode] = useState<ControlMode>('momentary');
@@ -135,7 +133,7 @@ export function useSuspensionController() {
 
   const deviceIdRef = useRef<string | null>(null);
   const rxBufferRef = useRef<string>('');
-  const targetPresetRef = useRef<Record<WheelId, number> | null>(null);
+  const targetPresetRef = useRef<Record<AxleId, number> | null>(null);
   const autoConnectBusyRef = useRef<boolean>(false);
   const userDisconnectedRef = useRef<boolean>(false);
   const verifyTimerRef = useRef<number | null>(null);
@@ -214,17 +212,13 @@ export function useSuspensionController() {
 
         appendLog('RX', trimmed, 'M5 Core2 AWS Bluetooth telemetry');
 
-        if (trimmed.startsWith('STATE:') && trimmed.length >= 14) {
-          const bits = trimmed.slice(6, 14);
+        if (trimmed.startsWith('STATE:') && trimmed.length >= 10) {
+          const bits = trimmed.slice(6, 10);
           setRelays({
             1: bits[0] === '1',
             2: bits[1] === '1',
             3: bits[2] === '1',
             4: bits[3] === '1',
-            5: bits[4] === '1',
-            6: bits[5] === '1',
-            7: bits[6] === '1',
-            8: bits[7] === '1',
           });
         }
       }
@@ -236,7 +230,7 @@ export function useSuspensionController() {
     if (!deviceIdRef.current) return;
     verifiedRef.current = false;
     setBluetoothVerified(false);
-    await transmitCommand('?', 'Verify M5 Core2 BLE connectivity & Nano state');
+    await transmitCommand('?', 'Verify M5 Core2 BLE connectivity & Arduino Uno state');
 
     if (verifyTimerRef.current) {
       window.clearTimeout(verifyTimerRef.current);
@@ -284,7 +278,7 @@ export function useSuspensionController() {
         handleIncomingNotification
       );
 
-      const label = device.name || 'AeroNano-M5Core2';
+      const label = device.name || 'AirNano-M5Core2';
       setConnectedDeviceName(label);
       setBluetoothConnected(true);
       setBluetoothError(null);
@@ -322,7 +316,7 @@ export function useSuspensionController() {
         return;
       }
 
-      // 2. Try previously paired AeroNano M5 Core2 device
+      // 2. Try previously paired AirNano / AeroNano M5 Core2 device
       const saved = loadSavedBleDevice();
       if (saved) {
         if (Capacitor.isNativePlatform()) {
@@ -350,7 +344,7 @@ export function useSuspensionController() {
         const bonded = await BleClient.getBondedDevices().catch(() => []);
         const matchingBonded = bonded.find((d) => {
           const n = (d.name ?? '').toLowerCase();
-          return n.includes('aeronano') || n.includes('m5core2');
+          return n.includes('airnano') || n.includes('aeronano') || n.includes('m5core2');
         });
         if (matchingBonded) {
           try {
@@ -397,11 +391,11 @@ export function useSuspensionController() {
   // Persist PSI & presets to localStorage
   useEffect(() => {
     try {
-      localStorage.setItem(PSI_STORAGE_KEY, JSON.stringify(wheelPsi));
+      localStorage.setItem(PSI_STORAGE_KEY, JSON.stringify(axlePsi));
     } catch {
       // ignore
     }
-  }, [wheelPsi]);
+  }, [axlePsi]);
 
   useEffect(() => {
     try {
@@ -470,7 +464,7 @@ export function useSuspensionController() {
     };
   }, [appendLog, autoConnectM5Core2]);
 
-  // Simulate realistic bag PSI change & tank pressure while relays are energized
+  // Simulate realistic axle PSI change & tank pressure while relays are energized
   useEffect(() => {
     const anyActive = Object.values(relays).some(Boolean);
     if (!anyActive && tankPsi >= 150) return;
@@ -478,23 +472,23 @@ export function useSuspensionController() {
     const timer = window.setInterval(() => {
       let consumedAir = 0;
 
-      setWheelPsi((prev) => {
+      setAxlePsi((prev) => {
         const next = { ...prev };
-        (Object.keys(WHEEL_META) as WheelId[]).forEach((wheelId) => {
-          const meta = WHEEL_META[wheelId];
+        (Object.keys(AXLE_META) as AxleId[]).forEach((axleId) => {
+          const meta = AXLE_META[axleId];
           const inflating = relays[meta.inflateRelayId];
           const deflating = relays[meta.deflateRelayId];
 
           if (inflating && !deflating) {
-            const delta = Math.min(1.8, Math.max(0.4, (tankPsi - prev[wheelId]) * 0.035));
-            if (prev[wheelId] < MAX_PSI && tankPsi > prev[wheelId] + 2) {
-              next[wheelId] = Number(Math.min(MAX_PSI, prev[wheelId] + delta).toFixed(1));
-              consumedAir += 0.35;
+            const delta = Math.min(1.8, Math.max(0.4, (tankPsi - prev[axleId]) * 0.035));
+            if (prev[axleId] < MAX_PSI && tankPsi > prev[axleId] + 2) {
+              next[axleId] = Number(Math.min(MAX_PSI, prev[axleId] + delta).toFixed(1));
+              consumedAir += 0.5;
             }
           } else if (deflating && !inflating) {
-            const delta = Math.min(2.2, Math.max(0.6, prev[wheelId] * 0.045));
-            if (prev[wheelId] > 0) {
-              next[wheelId] = Number(Math.max(0, prev[wheelId] - delta).toFixed(1));
+            const delta = Math.min(2.2, Math.max(0.6, prev[axleId] * 0.045));
+            if (prev[axleId] > 0) {
+              next[axleId] = Number(Math.max(0, prev[axleId] - delta).toFixed(1));
             }
           }
         });
@@ -504,14 +498,14 @@ export function useSuspensionController() {
           let allReached = true;
           const updates: Partial<Record<RelayIndex, boolean>> = {};
 
-          (Object.keys(WHEEL_META) as WheelId[]).forEach((wheelId) => {
-            const meta = WHEEL_META[wheelId];
-            const current = next[wheelId];
-            const goal = target[wheelId];
+          (Object.keys(AXLE_META) as AxleId[]).forEach((axleId) => {
+            const meta = AXLE_META[axleId];
+            const current = next[axleId];
+            const goal = target[axleId];
             const diff = goal - current;
 
             if (Math.abs(diff) <= 1.2) {
-              next[wheelId] = goal;
+              next[axleId] = goal;
               updates[meta.inflateRelayId] = false;
               updates[meta.deflateRelayId] = false;
             } else {
@@ -525,7 +519,7 @@ export function useSuspensionController() {
 
           if (allReached) {
             targetPresetRef.current = null;
-            void transmitCommand('X', 'Target preset reached — all valves closed');
+            void transmitCommand('X', 'Target preset reached — all 4 valves closed');
           }
         }
 
@@ -572,9 +566,9 @@ export function useSuspensionController() {
     [transmitCommand]
   );
 
-  const setWheelAction = useCallback(
-    (wheelId: WheelId, action: ValveAction, active: boolean) => {
-      const meta = WHEEL_META[wheelId];
+  const setAxleAction = useCallback(
+    (axleId: AxleId, action: ValveAction, active: boolean) => {
+      const meta = AXLE_META[axleId];
       const relayId = action === 'inflate' ? meta.inflateRelayId : meta.deflateRelayId;
       setSingleRelay(relayId, active);
     },
@@ -586,17 +580,13 @@ export function useSuspensionController() {
       targetPresetRef.current = null;
       setActivePresetId(null);
 
-      const targetWheels: WheelId[] =
-        scope === 'all'
-          ? ['FL', 'FR', 'RL', 'RR']
-          : scope === 'front'
-          ? ['FL', 'FR']
-          : ['RL', 'RR'];
+      const targetAxles: AxleId[] =
+        scope === 'all' ? ['front', 'rear'] : [scope];
 
       setRelays((prev) => {
         const next = { ...prev };
-        targetWheels.forEach((w) => {
-          const meta = WHEEL_META[w];
+        targetAxles.forEach((a) => {
+          const meta = AXLE_META[a];
           const onId = action === 'inflate' ? meta.inflateRelayId : meta.deflateRelayId;
           const offId = action === 'inflate' ? meta.deflateRelayId : meta.inflateRelayId;
           if (active) {
@@ -611,17 +601,13 @@ export function useSuspensionController() {
 
       if (!active) {
         if (scope === 'all') {
-          void transmitCommand('X', 'All 4 corners stopped');
+          void transmitCommand('X', 'All 4 relays stopped');
         } else {
-          const offChars = targetWheels
-            .map((w) => {
-              const meta = WHEEL_META[w];
-              const id = action === 'inflate' ? meta.inflateRelayId : meta.deflateRelayId;
-              return RELAY_CHANNELS.find((c) => c.id === id)!.offChar;
-            })
-            .join('');
+          const meta = AXLE_META[scope];
+          const id = action === 'inflate' ? meta.inflateRelayId : meta.deflateRelayId;
+          const offChar = RELAY_CHANNELS.find((c) => c.id === id)!.offChar;
           void transmitCommand(
-            offChars,
+            offChar,
             `${scope === 'front' ? 'Front' : 'Rear'} axle ${action} OFF`
           );
         }
@@ -654,12 +640,8 @@ export function useSuspensionController() {
       2: false,
       3: false,
       4: false,
-      5: false,
-      6: false,
-      7: false,
-      8: false,
     });
-    void transmitCommand('X', 'Master Stop — All 8 relays de-energized');
+    void transmitCommand('X', 'Master Stop — All 4 relays de-energized');
   }, [transmitCommand]);
 
   const applyPreset = useCallback(
@@ -672,16 +654,12 @@ export function useSuspensionController() {
         2: false,
         3: false,
         4: false,
-        5: false,
-        6: false,
-        7: false,
-        8: false,
       };
       let cmdBatch = '';
 
-      (Object.keys(WHEEL_META) as WheelId[]).forEach((w) => {
-        const meta = WHEEL_META[w];
-        const diff = preset.targetPsi[w] - wheelPsi[w];
+      (Object.keys(AXLE_META) as AxleId[]).forEach((a) => {
+        const meta = AXLE_META[a];
+        const diff = preset.targetPsi[a] - axlePsi[a];
         if (Math.abs(diff) > 1.2) {
           const targetId = diff > 0 ? meta.inflateRelayId : meta.deflateRelayId;
           updates[targetId] = true;
@@ -698,7 +676,7 @@ export function useSuspensionController() {
         appendLog('SYS', 'OK', `Already at "${preset.name}" target pressure`);
       }
     },
-    [appendLog, transmitCommand, wheelPsi]
+    [appendLog, axlePsi, transmitCommand]
   );
 
   const saveCurrentAsPreset = useCallback(
@@ -709,16 +687,14 @@ export function useSuspensionController() {
         id: `custom-${Date.now()}`,
         name: cleanName,
         targetPsi: {
-          FL: Math.round(wheelPsi.FL),
-          FR: Math.round(wheelPsi.FR),
-          RL: Math.round(wheelPsi.RL),
-          RR: Math.round(wheelPsi.RR),
+          front: Math.round(axlePsi.front),
+          rear: Math.round(axlePsi.rear),
         },
       };
       setPresets((prev) => [...prev, newPreset]);
       setActivePresetId(newPreset.id);
     },
-    [wheelPsi]
+    [axlePsi]
   );
 
   const deletePreset = useCallback((id: string) => {
@@ -757,7 +733,7 @@ export function useSuspensionController() {
       ) {
         if (lower.includes('web bluetooth api not available')) {
           setBluetoothError(
-            'Web Bluetooth is unavailable in this browser. Open in Chrome/Edge over HTTPS or use the AeroNano Android APK for automatic M5 Core2 Bluetooth.'
+            'Web Bluetooth is unavailable in this browser. Open in Chrome/Edge over HTTPS or use the AirNano Android APK for automatic M5 Core2 Bluetooth.'
           );
         } else {
           setBluetoothError(msg);
@@ -796,7 +772,7 @@ export function useSuspensionController() {
 
   return {
     relays,
-    wheelPsi,
+    axlePsi,
     tankPsi,
     presets,
     activePresetId,
@@ -812,7 +788,7 @@ export function useSuspensionController() {
     bluetoothLogs,
     activeRelayCount,
     setSingleRelay,
-    setWheelAction,
+    setAxleAction,
     setGroupAction,
     stopAll,
     applyPreset,

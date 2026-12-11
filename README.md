@@ -1,6 +1,6 @@
-# AeroNano 8-Channel Airlift Controller (`rudysoobran/aeronano-apk`)
+# AirNano 4-Channel Airlift Controller (`rudysoobran/aeronano-apk`)
 
-8-relay Arduino Nano and M5Stack Core2 AWS Bluetooth air suspension controller dashboard with interactive chassis controls, wiring schematic, and separate M5 Core2 and Nano `.ino` firmware downloads.
+4-relay Arduino Uno and M5Stack Core2 AWS Bluetooth air suspension controller dashboard with interactive chassis controls, wiring schematic, and separate M5 Core2 and Arduino Uno `.ino` firmware downloads.
 
 ## Direct Android Debug APK Download
 

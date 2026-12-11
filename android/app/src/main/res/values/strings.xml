@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">AeroNano 8CH</string>
-    <string name="title_activity_main">AeroNano 8CH</string>
+    <string name="app_name">AirNano</string>
+    <string name="title_activity_main">AirNano</string>
     <string name="package_name">com.aeronano.airlift8ch</string>
     <string name="custom_url_scheme">com.aeronano.airlift8ch</string>
 </resources>

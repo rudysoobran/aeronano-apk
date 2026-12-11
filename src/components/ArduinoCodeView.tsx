@@ -45,7 +45,7 @@ export function ArduinoCodeView({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'aeronano_nano_8ch.ino';
+    a.download = 'airnano_uno_4ch.ino';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -59,10 +59,10 @@ export function ArduinoCodeView({
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-100">
           <div>
             <h2 className="text-base font-semibold text-slate-900">
-              Arduino Nano 8-Relay Manifold Sketch
+              Arduino Uno 4-Relay Manifold Sketch
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
-              Ready for Arduino IDE · Built-in corner interlock &amp; fail-safe watchdog · Receives UART commands from M5Stack Core2 AWS
+              Ready for Arduino IDE · Built-in axle interlock &amp; fail-safe watchdog · Receives UART commands from M5Stack Core2 AWS
             </p>
           </div>
 
@@ -184,8 +184,8 @@ export function ArduinoCodeView({
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
         <div className="xl:col-span-8 bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
           <div className="flex items-center justify-between px-4 py-2.5 border-b border-slate-800 text-xs text-slate-400 font-mono">
-            <span>aeronano_nano_8ch.ino</span>
-            <span>Arduino Nano · ATmega328P</span>
+            <span>airnano_uno_4ch.ino</span>
+            <span>Arduino Uno · ATmega328P</span>
           </div>
           <pre className="p-4 overflow-x-auto text-xs leading-relaxed font-mono text-slate-100 max-h-[580px] overflow-y-auto">
             <code>{sketchCode}</code>

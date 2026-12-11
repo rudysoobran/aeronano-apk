@@ -1,16 +1,16 @@
-export type WheelId = 'FL' | 'FR' | 'RL' | 'RR';
+export type AxleId = 'front' | 'rear';
 
 export type ValveAction = 'inflate' | 'deflate';
 
 export type ControlMode = 'momentary' | 'latch';
 
-export type RelayIndex = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+export type RelayIndex = 1 | 2 | 3 | 4;
 
 export interface RelayChannel {
   id: RelayIndex;
   arduinoPin: string;
-  wheel: WheelId;
-  wheelLabel: string;
+  axle: AxleId;
+  axleLabel: string;
   action: ValveAction;
   label: string;
   onChar: string;
@@ -18,11 +18,10 @@ export interface RelayChannel {
   wireColor: string;
 }
 
-export interface WheelState {
-  id: WheelId;
+export interface AxleState {
+  id: AxleId;
   label: string;
   shortLabel: string;
-  axle: 'front' | 'rear';
   psi: number;
   inflateRelayId: RelayIndex;
   deflateRelayId: RelayIndex;
@@ -31,7 +30,7 @@ export interface WheelState {
 export interface RidePreset {
   id: string;
   name: string;
-  targetPsi: Record<WheelId, number>;
+  targetPsi: Record<AxleId, number>;
 }
 
 export interface BluetoothLogEntry {

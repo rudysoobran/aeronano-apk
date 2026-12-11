@@ -1,35 +1,33 @@
-import { WHEEL_META } from '../data/hardwareConfig';
-import type { ControlMode, RelayIndex, ValveAction, WheelId } from '../types/suspension';
-import { WheelControlCard } from './WheelControlCard';
+import { AXLE_META } from '../data/hardwareConfig';
+import type { AxleId, ControlMode, RelayIndex, ValveAction } from '../types/suspension';
+import { AxleControlCard } from './WheelControlCard';
 
 interface ChassisDiagramProps {
   relays: Record<RelayIndex, boolean>;
-  wheelPsi: Record<WheelId, number>;
+  axlePsi: Record<AxleId, number>;
   tankPsi: number;
   controlMode: ControlMode;
   onChangeControlMode: (mode: ControlMode) => void;
-  onWheelAction: (wheelId: WheelId, action: ValveAction, active: boolean) => void;
+  onAxleAction: (axleId: AxleId, action: ValveAction, active: boolean) => void;
 }
 
 export function ChassisDiagram({
   relays,
-  wheelPsi,
+  axlePsi,
   tankPsi,
   controlMode,
   onChangeControlMode,
-  onWheelAction,
+  onAxleAction,
 }: ChassisDiagramProps) {
-  const getCornerState = (wheelId: WheelId) => {
-    const meta = WHEEL_META[wheelId];
+  const getAxleState = (axleId: AxleId) => {
+    const meta = AXLE_META[axleId];
     const inflating = relays[meta.inflateRelayId];
     const deflating = relays[meta.deflateRelayId];
-    return { inflating, deflating, psi: wheelPsi[wheelId] };
+    return { inflating, deflating, psi: axlePsi[axleId] };
   };
 
-  const fl = getCornerState('FL');
-  const fr = getCornerState('FR');
-  const rl = getCornerState('RL');
-  const rr = getCornerState('RR');
+  const front = getAxleState('front');
+  const rear = getAxleState('rear');
 
   const lineColor = (inflating: boolean, deflating: boolean) => {
     if (inflating) return '#059669';
@@ -49,59 +47,16 @@ export function ChassisDiagram({
     return '#F1F5F9';
   };
 
-  const corners: Array<{
-    id: WheelId;
-    label: string;
-    state: ReturnType<typeof getCornerState>;
-    cx: number;
-    cy: number;
-    pathD: string;
-    exhaustX: number;
-    exhaustY: number;
-  }> = [
-    {
-      id: 'FL',
-      label: 'FL',
-      state: fl,
-      cx: 196,
-      cy: 86,
-      pathD: 'M 268 184 L 236 184 L 236 86 L 218 86',
-      exhaustX: 158,
-      exhaustY: 86,
-    },
-    {
-      id: 'FR',
-      label: 'FR',
-      state: fr,
-      cx: 404,
-      cy: 86,
-      pathD: 'M 332 184 L 364 184 L 364 86 L 382 86',
-      exhaustX: 442,
-      exhaustY: 86,
-    },
-    {
-      id: 'RL',
-      label: 'RL',
-      state: rl,
-      cx: 196,
-      cy: 334,
-      pathD: 'M 268 208 L 236 208 L 236 334 L 218 334',
-      exhaustX: 158,
-      exhaustY: 334,
-    },
-    {
-      id: 'RR',
-      label: 'RR',
-      state: rr,
-      cx: 404,
-      cy: 334,
-      pathD: 'M 332 208 L 364 208 L 364 334 L 382 334',
-      exhaustX: 442,
-      exhaustY: 334,
-    },
+  const corners = [
+    { id: 'FL', label: 'FL', state: front, cx: 196, cy: 86, exhaustX: 158, exhaustY: 86 },
+    { id: 'FR', label: 'FR', state: front, cx: 404, cy: 86, exhaustX: 442, exhaustY: 86 },
+    { id: 'RL', label: 'RL', state: rear, cx: 196, cy: 334, exhaustX: 158, exhaustY: 334 },
+    { id: 'RR', label: 'RR', state: rear, cx: 404, cy: 334, exhaustX: 442, exhaustY: 334 },
   ];
 
-  const anyInflating = fl.inflating || fr.inflating || rl.inflating || rr.inflating;
+  const anyInflating = front.inflating || rear.inflating;
+  const frontActive = front.inflating || front.deflating;
+  const rearActive = rear.inflating || rear.deflating;
 
   return (
     <div className="flex flex-col justify-between h-full">
@@ -109,7 +64,7 @@ export function ChassisDiagram({
       <div className="w-full flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
         <div className="flex items-baseline gap-2.5">
           <h2 className="font-semibold text-slate-900 text-sm">
-            Chassis Suspension Control
+            4-Channel Chassis Control
           </h2>
           <span className="text-xs font-mono tabular-nums text-slate-500">
             Tank {Math.round(tankPsi)} PSI
@@ -146,13 +101,13 @@ export function ChassisDiagram({
         </div>
       </div>
 
-      {/* Interactive Chassis SVG with Overlaid 4-Corner Wheel Controls */}
+      {/* Interactive Chassis SVG with Overlaid Front & Rear Axle Controls */}
       <div className="relative w-full py-2 sm:min-h-[410px] flex items-center justify-center flex-1">
         <svg
           viewBox="0 0 600 420"
           className="w-full max-w-[580px] h-auto"
           role="img"
-          aria-label="Top-down 4-wheel air suspension chassis schematic with overlaid corner controls"
+          aria-label="Top-down 4-channel air suspension chassis schematic with front and rear axle valve manifold"
         >
           {/* Subtle Chassis Frame */}
           <rect
@@ -189,51 +144,59 @@ export function ChassisDiagram({
           {/* Center Spine */}
           <line x1="300" y1="86" x2="300" y2="334" stroke="#E2E8F0" strokeWidth="3" />
 
-          {/* Air Supply Tank -> Valve Manifold Line */}
+          {/* Air Supply Tank -> 4-Valve Manifold Line */}
           <line
             x1="300"
-            y1="274"
+            y1="262"
             x2="300"
-            y2="220"
+            y2="208"
             stroke={anyInflating ? '#059669' : '#CBD5E1'}
             strokeWidth="2.5"
             className={anyInflating ? 'animate-air-flow' : ''}
           />
 
-          {/* Air Lines from 8-Valve Manifold to Corners */}
-          {corners.map((c) => {
-            const active = c.state.inflating || c.state.deflating;
-            return (
-              <g key={`line-${c.id}`}>
-                <path
-                  d={c.pathD}
-                  fill="none"
-                  stroke={lineColor(c.state.inflating, c.state.deflating)}
-                  strokeWidth={active ? '2.5' : '1.75'}
-                  strokeLinejoin="round"
-                  className={active ? 'animate-air-flow' : ''}
-                />
-                {c.state.deflating && (
-                  <line
-                    x1={c.cx}
-                    y1={c.cy}
-                    x2={c.exhaustX}
-                    y2={c.exhaustY}
-                    stroke="#D97706"
-                    strokeWidth="2"
-                    className="animate-air-flow"
-                  />
-                )}
-              </g>
-            );
-          })}
+          {/* Front Axle Air Feed Line (Single Front Supply -> T-Split to FL & FR) */}
+          <path
+            d="M 300 160 L 300 86 M 218 86 L 382 86"
+            fill="none"
+            stroke={lineColor(front.inflating, front.deflating)}
+            strokeWidth={frontActive ? '2.5' : '1.75'}
+            strokeLinejoin="round"
+            className={frontActive ? 'animate-air-flow' : ''}
+          />
 
-          {/* 8-Valve Manifold Block */}
+          {/* Rear Axle Air Feed Line (Single Rear Supply -> T-Split to RL & RR) */}
+          <path
+            d="M 264 184 L 244 184 L 244 334 M 218 334 L 382 334"
+            fill="none"
+            stroke={lineColor(rear.inflating, rear.deflating)}
+            strokeWidth={rearActive ? '2.5' : '1.75'}
+            strokeLinejoin="round"
+            className={rearActive ? 'animate-air-flow' : ''}
+          />
+
+          {/* Deflate Exhaust Plumes */}
+          {corners.map((c) =>
+            c.state.deflating ? (
+              <line
+                key={`exhaust-${c.id}`}
+                x1={c.cx}
+                y1={c.cy}
+                x2={c.exhaustX}
+                y2={c.exhaustY}
+                stroke="#D97706"
+                strokeWidth="2"
+                className="animate-air-flow"
+              />
+            ) : null
+          )}
+
+          {/* 4-Valve Manifold Block */}
           <rect
             x="264"
-            y="170"
+            y="160"
             width="72"
-            height="50"
+            height="48"
             rx="6"
             fill="#FFFFFF"
             stroke="#0F172A"
@@ -241,15 +204,15 @@ export function ChassisDiagram({
           />
           <text
             x="300"
-            y="191"
+            y="181"
             textAnchor="middle"
             className="fill-slate-900 text-[10px] font-semibold"
           >
-            8-VALVE
+            4-VALVE
           </text>
           <text
             x="300"
-            y="205"
+            y="195"
             textAnchor="middle"
             className="fill-slate-500 text-[9px] font-mono"
           >
@@ -259,7 +222,7 @@ export function ChassisDiagram({
           {/* Compressed Air Tank */}
           <rect
             x="260"
-            y="274"
+            y="262"
             width="80"
             height="36"
             rx="18"
@@ -269,7 +232,7 @@ export function ChassisDiagram({
           />
           <text
             x="300"
-            y="290"
+            y="278"
             textAnchor="middle"
             className="fill-slate-800 text-[9px] font-semibold"
           >
@@ -277,14 +240,14 @@ export function ChassisDiagram({
           </text>
           <text
             x="300"
-            y="302"
+            y="290"
             textAnchor="middle"
             className="fill-slate-500 text-[9px] font-mono tabular-nums"
           >
             {Math.round(tankPsi)} PSI
           </text>
 
-          {/* 4 Corner Air Bags / Wheels */}
+          {/* 4 Corner Air Bags / Wheels driven by Front & Rear Axle Channels */}
           {corners.map((c) => {
             const fillPct = Math.min(1, Math.max(0.12, c.state.psi / 140));
             const innerHeight = Math.round(48 * fillPct);
@@ -338,44 +301,24 @@ export function ChassisDiagram({
           })}
         </svg>
 
-        {/* Overlaid Wheel Controls (Desktop / Tablet >= sm) */}
-        <div className="hidden sm:block absolute top-2 left-0 w-[184px] lg:w-[192px] xl:w-[180px] 2xl:w-[196px] z-10">
-          <WheelControlCard
-            wheelId="FL"
-            psi={wheelPsi.FL}
+        {/* Overlaid Front & Rear Axle Controls (Desktop / Tablet >= sm) */}
+        <div className="hidden sm:block absolute top-2 left-0 w-[196px] lg:w-[206px] z-10">
+          <AxleControlCard
+            axleId="front"
+            psi={axlePsi.front}
             relays={relays}
             controlMode={controlMode}
-            onWheelAction={onWheelAction}
+            onAxleAction={onAxleAction}
             overlay
           />
         </div>
-        <div className="hidden sm:block absolute top-2 right-0 w-[184px] lg:w-[192px] xl:w-[180px] 2xl:w-[196px] z-10">
-          <WheelControlCard
-            wheelId="FR"
-            psi={wheelPsi.FR}
+        <div className="hidden sm:block absolute bottom-2 right-0 w-[196px] lg:w-[206px] z-10">
+          <AxleControlCard
+            axleId="rear"
+            psi={axlePsi.rear}
             relays={relays}
             controlMode={controlMode}
-            onWheelAction={onWheelAction}
-            overlay
-          />
-        </div>
-        <div className="hidden sm:block absolute bottom-2 left-0 w-[184px] lg:w-[192px] xl:w-[180px] 2xl:w-[196px] z-10">
-          <WheelControlCard
-            wheelId="RL"
-            psi={wheelPsi.RL}
-            relays={relays}
-            controlMode={controlMode}
-            onWheelAction={onWheelAction}
-            overlay
-          />
-        </div>
-        <div className="hidden sm:block absolute bottom-2 right-0 w-[184px] lg:w-[192px] xl:w-[180px] 2xl:w-[196px] z-10">
-          <WheelControlCard
-            wheelId="RR"
-            psi={wheelPsi.RR}
-            relays={relays}
-            controlMode={controlMode}
-            onWheelAction={onWheelAction}
+            onAxleAction={onAxleAction}
             overlay
           />
         </div>
@@ -383,33 +326,19 @@ export function ChassisDiagram({
 
       {/* Mobile (< sm) stacked grid beneath SVG */}
       <div className="grid grid-cols-1 min-[440px]:grid-cols-2 gap-2.5 pb-3 sm:hidden">
-        <WheelControlCard
-          wheelId="FL"
-          psi={wheelPsi.FL}
+        <AxleControlCard
+          axleId="front"
+          psi={axlePsi.front}
           relays={relays}
           controlMode={controlMode}
-          onWheelAction={onWheelAction}
+          onAxleAction={onAxleAction}
         />
-        <WheelControlCard
-          wheelId="FR"
-          psi={wheelPsi.FR}
+        <AxleControlCard
+          axleId="rear"
+          psi={axlePsi.rear}
           relays={relays}
           controlMode={controlMode}
-          onWheelAction={onWheelAction}
-        />
-        <WheelControlCard
-          wheelId="RL"
-          psi={wheelPsi.RL}
-          relays={relays}
-          controlMode={controlMode}
-          onWheelAction={onWheelAction}
-        />
-        <WheelControlCard
-          wheelId="RR"
-          psi={wheelPsi.RR}
-          relays={relays}
-          controlMode={controlMode}
-          onWheelAction={onWheelAction}
+          onAxleAction={onAxleAction}
         />
       </div>
 

@@ -25,10 +25,10 @@ export function RelayBankPanel({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-baseline gap-2.5">
           <h3 className="text-xs font-semibold text-slate-900">
-            8-Channel Relay Bank
+            4-Channel Relay Bank
           </h3>
           <span className="text-[11px] font-mono text-slate-500">
-            D2–D9 · {activeLowLogic ? 'ACTIVE_LOW' : 'ACTIVE_HIGH'}
+            D2–D5 · {activeLowLogic ? 'ACTIVE_LOW' : 'ACTIVE_HIGH'}
           </span>
         </div>
 
@@ -46,8 +46,8 @@ export function RelayBankPanel({
         </button>
       </div>
 
-      {/* Single-Row 8-Channel Relay Strip */}
-      <div className="grid grid-cols-4 sm:grid-cols-8 gap-2 pt-3">
+      {/* Single-Row 4-Channel Relay Strip */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-3">
         {RELAY_CHANNELS.map((ch) => {
           const isOn = relays[ch.id];
           return (
@@ -56,7 +56,7 @@ export function RelayBankPanel({
               type="button"
               onClick={() => onToggleRelay(ch.id, !isOn)}
               aria-pressed={isOn}
-              className={`px-2.5 py-2 rounded-lg border text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
+              className={`px-3 py-2.5 rounded-lg border text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
                 isOn
                   ? ch.action === 'inflate'
                     ? 'bg-emerald-600 border-emerald-700 text-white'
@@ -72,8 +72,8 @@ export function RelayBankPanel({
                   {ch.arduinoPin}
                 </span>
               </div>
-              <div className="text-[11px] font-medium mt-0.5 truncate">
-                {ch.wheel} {ch.action === 'inflate' ? 'Up' : 'Dn'}
+              <div className="text-xs font-medium mt-0.5 truncate">
+                {ch.label}
               </div>
             </button>
           );

@@ -21,7 +21,7 @@ import { RelayBankPanel } from './components/RelayBankPanel';
 import { WiringDiagramView } from './components/WiringDiagramView';
 import { useSuspensionController } from './hooks/useSuspensionController';
 
-type NavView = 'dashboard' | 'wiring' | 'm5core2' | 'nano' | 'apk';
+type NavView = 'dashboard' | 'wiring' | 'm5core2' | 'uno' | 'apk';
 
 export function App() {
   const [activeView, setActiveView] = useState<NavView>('dashboard');
@@ -30,7 +30,7 @@ export function App() {
 
   const {
     relays,
-    wheelPsi,
+    axlePsi,
     tankPsi,
     presets,
     activePresetId,
@@ -46,7 +46,7 @@ export function App() {
     bluetoothLogs,
     activeRelayCount,
     setSingleRelay,
-    setWheelAction,
+    setAxleAction,
     setGroupAction,
     stopAll,
     applyPreset,
@@ -58,12 +58,12 @@ export function App() {
     clearLogs,
   } = useSuspensionController();
 
-  const allInflating = relays[1] && relays[3] && relays[5] && relays[7];
-  const allDeflating = relays[2] && relays[4] && relays[6] && relays[8];
-  const frontInflating = relays[1] && relays[3];
-  const frontDeflating = relays[2] && relays[4];
-  const rearInflating = relays[5] && relays[7];
-  const rearDeflating = relays[6] && relays[8];
+  const allInflating = relays[1] && relays[3];
+  const allDeflating = relays[2] && relays[4];
+  const frontInflating = relays[1];
+  const frontDeflating = relays[2];
+  const rearInflating = relays[3];
+  const rearDeflating = relays[4];
 
   const handleGroupStart = (
     scope: 'all' | 'front' | 'rear',
@@ -90,7 +90,7 @@ export function App() {
     { id: 'dashboard', label: 'Suspension Control', icon: Gauge },
     { id: 'wiring', label: 'Wiring Diagram', icon: Cable },
     { id: 'm5core2', label: 'M5 Core2 Code', icon: TabletSmartphone },
-    { id: 'nano', label: 'Nano Code', icon: Code2 },
+    { id: 'uno', label: 'Arduino Uno Code', icon: Code2 },
     { id: 'apk', label: 'APK QR Download', icon: QrCode },
   ];
 
@@ -98,7 +98,7 @@ export function App() {
     dashboard: 'Suspension Control',
     wiring: 'Wiring Diagram',
     m5core2: 'M5 Core2 AWS Code',
-    nano: 'Arduino Nano Code',
+    uno: 'Arduino Uno Code',
     apk: 'APK QR Download',
   };
 
@@ -118,7 +118,7 @@ export function App() {
           <div className="h-16 px-5 border-b border-slate-200 flex items-center gap-2.5">
             <Cpu className="w-5 h-5 text-emerald-600 shrink-0" />
             <span className="font-display font-bold text-base tracking-tight text-slate-900 whitespace-nowrap">
-              AeroNano 8CH
+              AirNano
             </span>
           </div>
 
@@ -152,7 +152,7 @@ export function App() {
         <div className="hidden lg:block p-4 border-t border-slate-200 space-y-2 text-xs text-slate-600">
           <div className="flex items-center justify-between">
             <span>Controller</span>
-            <span className="font-mono text-slate-900">Arduino Nano</span>
+            <span className="font-mono text-slate-900">Arduino Uno</span>
           </div>
           <div className="flex items-center justify-between">
             <span>Bluetooth</span>
@@ -161,7 +161,7 @@ export function App() {
           <div className="flex items-center justify-between">
             <span>Relay Bank</span>
             <span className="font-mono tabular-nums text-slate-900">
-              {activeRelayCount} / 8 Active
+              {activeRelayCount} / 4 Active
             </span>
           </div>
         </div>
@@ -173,7 +173,7 @@ export function App() {
         <header className="h-14 bg-white border-b border-slate-200 px-4 sm:px-5 flex items-center justify-between gap-4">
           <div className="flex items-center gap-2 min-w-0">
             <span className="text-xs text-slate-500 hidden sm:inline">
-              Airlift Manifold
+              AirNano 4CH
             </span>
             <span className="text-xs text-slate-300 hidden sm:inline">/</span>
             <h1 className="text-sm sm:text-base font-semibold text-slate-900 truncate">
@@ -242,20 +242,20 @@ export function App() {
         <main className="flex-1 p-4 sm:p-5 max-w-[1440px] w-full mx-auto space-y-4">
           {activeView === 'dashboard' && (
             <>
-              {/* Primary 1-Screen Cockpit: Interactive Chassis (Overlaid Wheel Controls) + Group & Presets */}
+              {/* Primary 1-Screen Cockpit: Interactive Chassis (Overlaid Axle Controls) + Group & Presets */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-                {/* Left Column: Live Chassis Manifold Diagram with Overlaid Corner Wheel Buttons */}
+                {/* Left Column: Live Chassis Manifold Diagram with Overlaid Axle Buttons */}
                 <div className="lg:col-span-12 xl:col-span-7 bg-white border border-slate-200 rounded-xl p-4">
                   <ChassisDiagram
                     relays={relays}
-                    wheelPsi={wheelPsi}
+                    axlePsi={axlePsi}
                     tankPsi={tankPsi}
                     controlMode={controlMode}
                     onChangeControlMode={(mode) => {
                       stopAll();
                       setControlMode(mode);
                     }}
-                    onWheelAction={setWheelAction}
+                    onAxleAction={setAxleAction}
                   />
                 </div>
 
@@ -319,7 +319,7 @@ export function App() {
                       {/* Front Axle */}
                       <div className="space-y-2">
                         <div className="text-xs font-medium text-slate-700">
-                          Front Axle (FL + FR)
+                          Front Axle (CH1 · CH2)
                         </div>
                         <div className="grid grid-cols-2 gap-2">
                           <button
@@ -362,7 +362,7 @@ export function App() {
                       {/* Rear Axle */}
                       <div className="space-y-2">
                         <div className="text-xs font-medium text-slate-700">
-                          Rear Axle (RL + RR)
+                          Rear Axle (CH3 · CH4)
                         </div>
                         <div className="grid grid-cols-2 gap-2">
                           <button
@@ -468,8 +468,8 @@ export function App() {
                                 {preset.name}
                               </div>
                               <div className="text-[11px] font-mono tabular-nums text-slate-500 mt-1">
-                                F {preset.targetPsi.FL}/{preset.targetPsi.FR} · R{' '}
-                                {preset.targetPsi.RL}/{preset.targetPsi.RR} PSI
+                                Front {preset.targetPsi.front} · Rear{' '}
+                                {preset.targetPsi.rear} PSI
                               </div>
                             </button>
                             {preset.id.startsWith('custom-') && (
@@ -490,7 +490,7 @@ export function App() {
                 </div>
               </div>
 
-              {/* 8-Channel Relay Bank & Live M5 Core2 Bluetooth Command Stream */}
+              {/* 4-Channel Relay Bank & Live M5 Core2 Bluetooth Command Stream */}
               <RelayBankPanel
                 relays={relays}
                 activeLowLogic={activeLowLogic}
@@ -505,7 +505,7 @@ export function App() {
 
           {activeView === 'm5core2' && <M5Core2CodeView />}
 
-          {activeView === 'nano' && (
+          {activeView === 'uno' && (
             <ArduinoCodeView
               activeLowLogic={activeLowLogic}
               onChangeActiveLow={setActiveLowLogic}
