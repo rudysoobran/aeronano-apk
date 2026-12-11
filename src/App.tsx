@@ -86,12 +86,17 @@ export function App() {
     }
   };
 
-  const navItems: Array<{ id: NavView; label: string; icon: typeof Gauge }> = [
-    { id: 'dashboard', label: 'Suspension Control', icon: Gauge },
-    { id: 'wiring', label: 'Wiring Diagram', icon: Cable },
-    { id: 'm5core2', label: 'M5 Core2 Code', icon: TabletSmartphone },
-    { id: 'uno', label: 'Arduino Uno Code', icon: Code2 },
-    { id: 'apk', label: 'APK QR Download', icon: QrCode },
+  const navItems: Array<{
+    id: NavView;
+    label: string;
+    shortLabel: string;
+    icon: typeof Gauge;
+  }> = [
+    { id: 'dashboard', label: 'Suspension Control', shortLabel: 'Control', icon: Gauge },
+    { id: 'wiring', label: 'Wiring Diagram', shortLabel: 'Wiring', icon: Cable },
+    { id: 'm5core2', label: 'M5 Core2 Code', shortLabel: 'M5 Code', icon: TabletSmartphone },
+    { id: 'uno', label: 'Arduino Uno Code', shortLabel: 'Uno', icon: Code2 },
+    { id: 'apk', label: 'APK QR Download', shortLabel: 'APK', icon: QrCode },
   ];
 
   const viewTitle: Record<NavView, string> = {
@@ -111,19 +116,19 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-200 text-slate-900 flex flex-col lg:flex-row">
-      {/* Left Navigation Sidebar */}
-      <aside className="lg:w-64 shrink-0 bg-white border-b lg:border-b-0 lg:border-r border-slate-200 flex flex-col justify-between">
+    <div className="min-h-screen bg-[#090D12] text-slate-100 flex flex-col lg:flex-row">
+      {/* Desktop Left Navigation Sidebar (>= lg) */}
+      <aside className="hidden lg:flex lg:w-64 shrink-0 bg-[#0D121A] border-r border-white/10 flex-col justify-between">
         <div>
-          <div className="h-16 px-5 border-b border-slate-200 flex items-center gap-2.5">
-            <Cpu className="w-5 h-5 text-emerald-600 shrink-0" />
-            <span className="font-display font-bold text-base tracking-tight text-slate-900 whitespace-nowrap">
+          <div className="h-14 px-5 border-b border-white/10 flex items-center gap-2.5">
+            <Cpu className="w-5 h-5 text-emerald-400 shrink-0" />
+            <span className="font-display font-bold text-base tracking-tight text-white whitespace-nowrap">
               AirNano
             </span>
           </div>
 
           <nav
-            className="p-3 flex lg:flex-col gap-1 overflow-x-auto"
+            className="p-3 flex flex-col gap-1"
             aria-label="Primary workspace navigation"
           >
             {navItems.map((item) => {
@@ -134,10 +139,10 @@ export function App() {
                   key={item.id}
                   type="button"
                   onClick={() => setActiveView(item.id)}
-                  className={`flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
+                  className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors whitespace-nowrap shrink-0 ${
                     active
-                      ? 'bg-emerald-100 border border-emerald-300 text-emerald-950'
-                      : 'text-slate-700 hover:text-slate-900 hover:bg-emerald-50 border border-transparent'
+                      ? 'bg-emerald-500/15 border border-emerald-500/35 text-emerald-200'
+                      : 'text-slate-400 hover:text-slate-100 hover:bg-white/5 border border-transparent'
                   }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" />
@@ -148,19 +153,19 @@ export function App() {
           </nav>
         </div>
 
-        {/* Hardware Summary Footer in Sidebar */}
-        <div className="hidden lg:block p-4 border-t border-slate-200 space-y-2 text-xs text-slate-600">
+        {/* Hardware Summary Footer in Desktop Sidebar */}
+        <div className="p-4 border-t border-white/10 space-y-2 text-xs text-slate-400">
           <div className="flex items-center justify-between">
             <span>Controller</span>
-            <span className="font-mono text-slate-900">Arduino Uno</span>
+            <span className="font-mono text-slate-200">Arduino Uno</span>
           </div>
           <div className="flex items-center justify-between">
             <span>Bluetooth</span>
-            <span className="font-mono text-slate-900">M5 Core2 AWS</span>
+            <span className="font-mono text-slate-200">M5 Core2 AWS</span>
           </div>
           <div className="flex items-center justify-between">
             <span>Relay Bank</span>
-            <span className="font-mono tabular-nums text-slate-900">
+            <span className="font-mono tabular-nums text-emerald-300">
               {activeRelayCount} / 4 Active
             </span>
           </div>
@@ -169,36 +174,42 @@ export function App() {
 
       {/* Main Content Shell */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Top Action Bar */}
-        <header className="h-14 bg-white border-b border-slate-200 px-4 sm:px-5 flex items-center justify-between gap-4">
+        {/* Compact Sticky Top Bar (52px on Samsung S20, 56px on Desktop) */}
+        <header className="sticky top-0 z-30 h-[52px] lg:h-14 bg-[#0B0F15]/90 backdrop-blur-md border-b border-white/10 px-3.5 sm:px-5 flex items-center justify-between gap-2.5">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="text-xs text-slate-500 hidden sm:inline">
+            <Cpu className="w-4 h-4 text-emerald-400 shrink-0 lg:hidden" />
+            <span className="font-display font-bold text-base tracking-tight text-white whitespace-nowrap shrink-0 lg:hidden">
+              AirNano
+            </span>
+            <span className="hidden lg:inline text-xs text-slate-400">
               AirNano 4CH
             </span>
-            <span className="text-xs text-slate-300 hidden sm:inline">/</span>
-            <h1 className="text-sm sm:text-base font-semibold text-slate-900 truncate">
+            <span className="hidden lg:inline text-xs text-slate-600">/</span>
+            <h1 className="hidden lg:block text-sm sm:text-base font-semibold text-slate-100 truncate">
               {viewTitle[activeView]}
             </h1>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             {bluetoothConnected ? (
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={disconnectBluetooth}
-                  className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-blue-300 bg-blue-50 text-xs font-medium text-blue-950 hover:bg-blue-100 transition-colors whitespace-nowrap"
+                  className="min-h-[38px] inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl border border-blue-500/40 bg-blue-500/15 text-xs font-medium text-blue-200 hover:bg-blue-500/25 transition-colors whitespace-nowrap"
                 >
-                  <Bluetooth className="w-3.5 h-3.5 text-blue-600 shrink-0" />
-                  <span>
-                    {connectedDeviceName ?? 'M5 Core2'} ·{' '}
-                    {bluetoothVerified ? 'Verified' : 'Verifying...'}
+                  <Bluetooth className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                  <span className="max-w-[96px] sm:max-w-none truncate">
+                    {connectedDeviceName ?? 'M5 Core2'}
+                  </span>
+                  <span className="hidden sm:inline text-blue-300">
+                    · {bluetoothVerified ? 'Verified' : 'Verifying'}
                   </span>
                 </button>
                 <button
                   type="button"
                   onClick={() => void verifyBluetoothConnection()}
-                  className="px-2.5 py-2 rounded-lg border border-emerald-300 bg-emerald-100 text-xs font-medium text-emerald-950 hover:bg-emerald-200 transition-colors whitespace-nowrap"
+                  className="hidden sm:inline-flex min-h-[38px] items-center px-2.5 py-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/15 text-xs font-medium text-emerald-200 hover:bg-emerald-500/25 transition-colors whitespace-nowrap"
                 >
                   Verify
                 </button>
@@ -208,10 +219,13 @@ export function App() {
                 type="button"
                 onClick={connectBluetooth}
                 disabled={isConnecting}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg border border-emerald-300 bg-emerald-100 text-xs font-medium text-emerald-950 hover:bg-emerald-200 disabled:opacity-60 transition-colors whitespace-nowrap"
+                className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/15 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/25 disabled:opacity-60 transition-colors whitespace-nowrap"
               >
-                <Bluetooth className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
-                <span>
+                <Bluetooth className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <span className="sm:hidden">
+                  {isConnecting ? 'Scanning...' : 'Connect BT'}
+                </span>
+                <span className="hidden sm:inline">
                   {isConnecting ? 'Scanning M5 Core2...' : 'Connect M5 Core2 Bluetooth'}
                 </span>
               </button>
@@ -220,7 +234,7 @@ export function App() {
             <button
               type="button"
               onClick={stopAll}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-red-600 text-xs font-semibold text-white hover:bg-red-700 transition-colors whitespace-nowrap"
+              className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-600 text-xs font-semibold text-white hover:bg-red-500 active:scale-[0.97] transition-all whitespace-nowrap"
             >
               <Power className="w-3.5 h-3.5 shrink-0" />
               <span>All Off</span>
@@ -230,22 +244,22 @@ export function App() {
 
         {/* Optional Bluetooth Notice / Error Banner */}
         {bluetoothError && (
-          <div className="mx-4 sm:mx-6 mt-4 p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center justify-between gap-3">
+          <div className="mx-3.5 sm:mx-5 mt-3 p-3 rounded-xl bg-amber-500/15 border border-amber-500/35 text-xs text-amber-200 flex items-center justify-between gap-3">
             <span>{bluetoothError}</span>
-            <span className="font-mono text-amber-700 shrink-0">
-              Simulator Active
+            <span className="font-mono text-amber-300 shrink-0">
+              Simulator
             </span>
           </div>
         )}
 
-        {/* Workspace Viewport */}
-        <main className="flex-1 p-4 sm:p-5 max-w-[1440px] w-full mx-auto space-y-4">
+        {/* Workspace Viewport (Extra bottom padding on mobile for fixed S20 dock) */}
+        <main className="flex-1 p-3.5 sm:p-5 pb-22 lg:pb-6 max-w-[1440px] w-full mx-auto space-y-4">
           {activeView === 'dashboard' && (
             <>
-              {/* Primary 1-Screen Cockpit: Interactive Chassis (Overlaid Axle Controls) + Group & Presets */}
+              {/* Primary Cockpit: Chassis Telemetry + Thumb-Zone Rocker Controls + Presets */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-                {/* Left Column: Live Chassis Manifold Diagram with Overlaid Axle Buttons */}
-                <div className="lg:col-span-12 xl:col-span-7 bg-white border border-slate-200 rounded-xl p-4">
+                {/* Left Column: Chassis Manifold Diagram & Live PSI Telemetry */}
+                <div className="lg:col-span-12 xl:col-span-7 bg-[#10161F] border border-white/10 rounded-2xl p-3.5 sm:p-4">
                   <ChassisDiagram
                     relays={relays}
                     axlePsi={axlePsi}
@@ -259,67 +273,29 @@ export function App() {
                   />
                 </div>
 
-                {/* Right Column: Synchronized Axle / All-Together Controls & Presets */}
+                {/* Right Column: Thumb-Zone Axle / All-Wheel Rockers & Ride Height Presets */}
                 <div className="lg:col-span-12 xl:col-span-5 flex flex-col gap-4">
-                  {/* All-Together & Axle Synchronization Panel */}
-                  <div className="bg-white border border-slate-200 rounded-xl p-4">
-                    <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
-                      <h3 className="text-sm font-semibold text-slate-900">
+                  {/* Axle & All-Wheel Tactile Rocker Panel */}
+                  <div className="bg-[#10161F] border border-white/10 rounded-2xl p-3.5 sm:p-4">
+                    <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-white/10">
+                      <h3 className="text-sm font-semibold text-slate-100">
                         Axle &amp; All-Wheel Control
                       </h3>
-                      <span className="text-[11px] font-mono text-slate-500 shrink-0">
+                      <span className="text-[11px] font-mono text-slate-400 shrink-0">
                         U/D · F/G · R/S
                       </span>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-3 xl:grid-cols-1 gap-3 pt-3">
-                      {/* All 4 Wheels */}
-                      <div className="space-y-2">
-                        <div className="text-xs font-medium text-slate-700">
-                          All 4 Wheels Together
-                        </div>
-                        <div className="grid grid-cols-2 gap-2">
-                          <button
-                            type="button"
-                            onPointerDown={() =>
-                              handleGroupStart('all', 'inflate', allInflating)
-                            }
-                            onPointerUp={() => handleGroupEnd('all', 'inflate')}
-                            onPointerLeave={() => handleGroupEnd('all', 'inflate')}
-                            onPointerCancel={() => handleGroupEnd('all', 'inflate')}
-                            className={`min-h-[44px] px-3 py-2 rounded-lg border text-xs font-medium flex items-center justify-center gap-1.5 select-none transition-colors whitespace-nowrap ${
-                              allInflating
-                                ? 'bg-emerald-600 border-emerald-700 text-white'
-                                : 'bg-emerald-100 border-emerald-300 text-emerald-950 hover:bg-emerald-200 hover:border-emerald-400'
-                            }`}
-                          >
-                            <ArrowUp className="w-4 h-4 shrink-0" />
-                            <span>All Up</span>
-                          </button>
-                          <button
-                            type="button"
-                            onPointerDown={() =>
-                              handleGroupStart('all', 'deflate', allDeflating)
-                            }
-                            onPointerUp={() => handleGroupEnd('all', 'deflate')}
-                            onPointerLeave={() => handleGroupEnd('all', 'deflate')}
-                            onPointerCancel={() => handleGroupEnd('all', 'deflate')}
-                            className={`min-h-[44px] px-3 py-2 rounded-lg border text-xs font-medium flex items-center justify-center gap-1.5 select-none transition-colors whitespace-nowrap ${
-                              allDeflating
-                                ? 'bg-amber-600 border-amber-700 text-white'
-                                : 'bg-emerald-100 border-emerald-300 text-emerald-950 hover:bg-emerald-200 hover:border-emerald-400'
-                            }`}
-                          >
-                            <ArrowDown className="w-4 h-4 shrink-0" />
-                            <span>All Down</span>
-                          </button>
-                        </div>
-                      </div>
-
                       {/* Front Axle */}
-                      <div className="space-y-2">
-                        <div className="text-xs font-medium text-slate-700">
-                          Front Axle (CH1 · CH2)
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-medium text-slate-200">
+                            Front Axle
+                          </span>
+                          <span className="font-mono text-slate-400">
+                            CH1 · CH2
+                          </span>
                         </div>
                         <div className="grid grid-cols-2 gap-2">
                           <button
@@ -330,10 +306,10 @@ export function App() {
                             onPointerUp={() => handleGroupEnd('front', 'inflate')}
                             onPointerLeave={() => handleGroupEnd('front', 'inflate')}
                             onPointerCancel={() => handleGroupEnd('front', 'inflate')}
-                            className={`min-h-[44px] px-3 py-2 rounded-lg border text-xs font-medium flex items-center justify-center gap-1.5 select-none transition-colors whitespace-nowrap ${
+                            className={`touch-rocker min-h-[50px] px-3 py-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all duration-150 active:scale-[0.97] whitespace-nowrap ${
                               frontInflating
-                                ? 'bg-emerald-600 border-emerald-700 text-white'
-                                : 'bg-emerald-100 border-emerald-300 text-emerald-950 hover:bg-emerald-200 hover:border-emerald-400'
+                                ? 'bg-emerald-500 border-emerald-400 text-slate-950 shadow-md shadow-emerald-500/25'
+                                : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-200 hover:bg-emerald-500/25'
                             }`}
                           >
                             <ArrowUp className="w-4 h-4 shrink-0" />
@@ -347,10 +323,10 @@ export function App() {
                             onPointerUp={() => handleGroupEnd('front', 'deflate')}
                             onPointerLeave={() => handleGroupEnd('front', 'deflate')}
                             onPointerCancel={() => handleGroupEnd('front', 'deflate')}
-                            className={`min-h-[44px] px-3 py-2 rounded-lg border text-xs font-medium flex items-center justify-center gap-1.5 select-none transition-colors whitespace-nowrap ${
+                            className={`touch-rocker min-h-[50px] px-3 py-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all duration-150 active:scale-[0.97] whitespace-nowrap ${
                               frontDeflating
-                                ? 'bg-amber-600 border-amber-700 text-white'
-                                : 'bg-emerald-100 border-emerald-300 text-emerald-950 hover:bg-emerald-200 hover:border-emerald-400'
+                                ? 'bg-amber-500 border-amber-400 text-slate-950 shadow-md shadow-amber-500/25'
+                                : 'bg-amber-500/12 border-amber-500/30 text-amber-200 hover:bg-amber-500/22'
                             }`}
                           >
                             <ArrowDown className="w-4 h-4 shrink-0" />
@@ -360,9 +336,14 @@ export function App() {
                       </div>
 
                       {/* Rear Axle */}
-                      <div className="space-y-2">
-                        <div className="text-xs font-medium text-slate-700">
-                          Rear Axle (CH3 · CH4)
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-medium text-slate-200">
+                            Rear Axle
+                          </span>
+                          <span className="font-mono text-slate-400">
+                            CH3 · CH4
+                          </span>
                         </div>
                         <div className="grid grid-cols-2 gap-2">
                           <button
@@ -373,10 +354,10 @@ export function App() {
                             onPointerUp={() => handleGroupEnd('rear', 'inflate')}
                             onPointerLeave={() => handleGroupEnd('rear', 'inflate')}
                             onPointerCancel={() => handleGroupEnd('rear', 'inflate')}
-                            className={`min-h-[44px] px-3 py-2 rounded-lg border text-xs font-medium flex items-center justify-center gap-1.5 select-none transition-colors whitespace-nowrap ${
+                            className={`touch-rocker min-h-[50px] px-3 py-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all duration-150 active:scale-[0.97] whitespace-nowrap ${
                               rearInflating
-                                ? 'bg-emerald-600 border-emerald-700 text-white'
-                                : 'bg-emerald-100 border-emerald-300 text-emerald-950 hover:bg-emerald-200 hover:border-emerald-400'
+                                ? 'bg-emerald-500 border-emerald-400 text-slate-950 shadow-md shadow-emerald-500/25'
+                                : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-200 hover:bg-emerald-500/25'
                             }`}
                           >
                             <ArrowUp className="w-4 h-4 shrink-0" />
@@ -390,10 +371,10 @@ export function App() {
                             onPointerUp={() => handleGroupEnd('rear', 'deflate')}
                             onPointerLeave={() => handleGroupEnd('rear', 'deflate')}
                             onPointerCancel={() => handleGroupEnd('rear', 'deflate')}
-                            className={`min-h-[44px] px-3 py-2 rounded-lg border text-xs font-medium flex items-center justify-center gap-1.5 select-none transition-colors whitespace-nowrap ${
+                            className={`touch-rocker min-h-[50px] px-3 py-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all duration-150 active:scale-[0.97] whitespace-nowrap ${
                               rearDeflating
-                                ? 'bg-amber-600 border-amber-700 text-white'
-                                : 'bg-emerald-100 border-emerald-300 text-emerald-950 hover:bg-emerald-200 hover:border-emerald-400'
+                                ? 'bg-amber-500 border-amber-400 text-slate-950 shadow-md shadow-amber-500/25'
+                                : 'bg-amber-500/12 border-amber-500/30 text-amber-200 hover:bg-amber-500/22'
                             }`}
                           >
                             <ArrowDown className="w-4 h-4 shrink-0" />
@@ -401,20 +382,69 @@ export function App() {
                           </button>
                         </div>
                       </div>
+
+                      {/* All 4 Wheels Together */}
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-medium text-slate-200">
+                            All 4 Wheels Together
+                          </span>
+                          <span className="font-mono text-slate-400">
+                            Sync U/D
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <button
+                            type="button"
+                            onPointerDown={() =>
+                              handleGroupStart('all', 'inflate', allInflating)
+                            }
+                            onPointerUp={() => handleGroupEnd('all', 'inflate')}
+                            onPointerLeave={() => handleGroupEnd('all', 'inflate')}
+                            onPointerCancel={() => handleGroupEnd('all', 'inflate')}
+                            className={`touch-rocker min-h-[50px] px-3 py-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all duration-150 active:scale-[0.97] whitespace-nowrap ${
+                              allInflating
+                                ? 'bg-emerald-500 border-emerald-400 text-slate-950 shadow-md shadow-emerald-500/25'
+                                : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-200 hover:bg-emerald-500/25'
+                            }`}
+                          >
+                            <ArrowUp className="w-4 h-4 shrink-0" />
+                            <span>All Up</span>
+                          </button>
+                          <button
+                            type="button"
+                            onPointerDown={() =>
+                              handleGroupStart('all', 'deflate', allDeflating)
+                            }
+                            onPointerUp={() => handleGroupEnd('all', 'deflate')}
+                            onPointerLeave={() => handleGroupEnd('all', 'deflate')}
+                            onPointerCancel={() => handleGroupEnd('all', 'deflate')}
+                            className={`touch-rocker min-h-[50px] px-3 py-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1.5 transition-all duration-150 active:scale-[0.97] whitespace-nowrap ${
+                              allDeflating
+                                ? 'bg-amber-500 border-amber-400 text-slate-950 shadow-md shadow-amber-500/25'
+                                : 'bg-amber-500/12 border-amber-500/30 text-amber-200 hover:bg-amber-500/22'
+                            }`}
+                          >
+                            <ArrowDown className="w-4 h-4 shrink-0" />
+                            <span>All Down</span>
+                          </button>
+                        </div>
+                      </div>
                     </div>
                   </div>
+
                   {/* Ride Height Presets Strip */}
-                  <div className="bg-white border border-slate-200 rounded-xl p-4 flex-1">
-                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100">
-                      <h3 className="text-sm font-semibold text-slate-900">
+                  <div className="bg-[#10161F] border border-white/10 rounded-2xl p-3.5 sm:p-4 flex-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-white/10">
+                      <h3 className="text-sm font-semibold text-slate-100">
                         Ride Height Presets
                       </h3>
                       <button
                         type="button"
                         onClick={() => setShowPresetForm((v) => !v)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-emerald-300 bg-emerald-100 text-xs font-medium text-emerald-950 hover:bg-emerald-200 transition-colors whitespace-nowrap"
+                        className="min-h-[36px] inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-white/10 bg-[#0B1017] text-xs font-medium text-slate-200 hover:bg-slate-800 transition-colors whitespace-nowrap"
                       >
-                        <Plus className="w-3.5 h-3.5" />
+                        <Plus className="w-3.5 h-3.5 text-emerald-400" />
                         <span>Save Current</span>
                       </button>
                     </div>
@@ -422,54 +452,53 @@ export function App() {
                     {showPresetForm && (
                       <form
                         onSubmit={handleCreatePreset}
-                        className="mt-3 pb-3 border-b border-slate-100 flex flex-wrap items-center gap-2"
+                        className="mt-3 pb-3 border-b border-white/10 flex flex-wrap items-center gap-2"
                       >
                         <input
                           type="text"
                           value={newPresetName}
                           onChange={(e) => setNewPresetName(e.target.value)}
                           placeholder="Preset name"
-                          className="px-2.5 py-1.5 text-xs bg-gray-50 border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:border-emerald-600 min-w-[160px] flex-1"
+                          className="min-h-[42px] px-3 py-1.5 text-xs bg-[#0B1017] border border-white/10 rounded-xl text-slate-100 focus:outline-none focus:border-emerald-500 min-w-[150px] flex-1"
                         />
                         <button
                           type="submit"
-                          className="px-3 py-1.5 rounded-lg border border-emerald-300 bg-emerald-100 text-xs font-medium text-emerald-950 hover:bg-emerald-200 transition-colors whitespace-nowrap"
+                          className="min-h-[42px] px-3.5 py-1.5 rounded-xl bg-emerald-500 text-xs font-semibold text-slate-950 hover:bg-emerald-400 transition-colors whitespace-nowrap"
                         >
                           Save
                         </button>
                         <button
                           type="button"
                           onClick={() => setShowPresetForm(false)}
-                          className="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900"
+                          className="min-h-[42px] px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-400 hover:text-slate-200"
                         >
                           Cancel
                         </button>
                       </form>
                     )}
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-3">
+                    <div className="grid grid-cols-2 gap-2.5 pt-3">
                       {presets.map((preset) => {
                         const isActive = activePresetId === preset.id;
                         return (
                           <div
                             key={preset.id}
-                            className={`rounded-lg border p-3.5 flex items-start justify-between gap-2 transition-colors ${
+                            className={`rounded-xl border p-3 flex items-start justify-between gap-2 transition-colors ${
                               isActive
-                                ? 'bg-emerald-200 border-emerald-400'
-                                : 'bg-emerald-50 border-emerald-200 hover:bg-emerald-100 hover:border-emerald-300'
+                                ? 'bg-emerald-500/20 border-emerald-400/70'
+                                : 'bg-[#0B1017] border-white/10 hover:bg-slate-800/70'
                             }`}
                           >
                             <button
                               type="button"
                               onClick={() => applyPreset(preset)}
-                              className="text-left flex-1 min-w-0"
+                              className="text-left flex-1 min-w-0 min-h-[40px]"
                             >
-                              <div className="text-xs font-semibold text-slate-900 truncate">
+                              <div className="text-xs font-semibold text-slate-100 truncate">
                                 {preset.name}
                               </div>
-                              <div className="text-[11px] font-mono tabular-nums text-slate-500 mt-1">
-                                Front {preset.targetPsi.front} · Rear{' '}
-                                {preset.targetPsi.rear} PSI
+                              <div className="text-[11px] font-mono tabular-nums text-slate-400 mt-1">
+                                F {preset.targetPsi.front} · R {preset.targetPsi.rear} PSI
                               </div>
                             </button>
                             {preset.id.startsWith('custom-') && (
@@ -477,7 +506,7 @@ export function App() {
                                 type="button"
                                 onClick={() => deletePreset(preset.id)}
                                 aria-label={`Delete preset ${preset.name}`}
-                                className="p-1 text-slate-400 hover:text-red-600 rounded transition-colors shrink-0"
+                                className="p-1.5 text-slate-500 hover:text-red-400 rounded-lg transition-colors shrink-0"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
                               </button>
@@ -515,6 +544,36 @@ export function App() {
           {activeView === 'apk' && <ApkDownloadView />}
         </main>
       </div>
+
+      {/* Samsung S20 Fixed Bottom Navigation Dock (< lg) */}
+      <nav
+        aria-label="Mobile navigation"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-[#0B0F15]/92 backdrop-blur-md border-t border-white/10 pb-safe"
+      >
+        <div className="grid grid-cols-5 h-[60px] items-center">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = activeView === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveView(item.id)}
+                className={`h-full min-h-[44px] flex flex-col items-center justify-center gap-1 transition-colors px-1 ${
+                  active
+                    ? 'text-emerald-400'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Icon className="w-5 h-5 shrink-0" />
+                <span className="text-[10px] font-medium tracking-tight leading-none whitespace-nowrap">
+                  {item.shortLabel}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
     </div>
   );
 }

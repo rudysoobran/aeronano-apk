@@ -44,48 +44,52 @@ export function AxleControlCard({
   };
 
   const borderClass = isInflating
-    ? 'border-emerald-500'
+    ? 'border-emerald-500/70'
     : isDeflating
-    ? 'border-amber-500'
-    : 'border-slate-300';
+    ? 'border-amber-500/70'
+    : 'border-white/10';
 
   return (
     <div
-      className={`rounded-xl border transition-colors flex flex-col ${
+      className={`rounded-2xl border transition-colors flex flex-col ${
         overlay
-          ? `bg-white/95 backdrop-blur-xs shadow-sm p-3 gap-2 ${borderClass}`
-          : `bg-white p-3.5 gap-2.5 ${borderClass}`
+          ? `bg-[#121923]/90 backdrop-blur-md shadow-lg shadow-black/40 p-3.5 gap-2.5 ${borderClass}`
+          : `bg-[#121923] p-3.5 gap-2.5 ${borderClass}`
       }`}
     >
       <div className="flex items-baseline justify-between gap-2">
         <div className="min-w-0">
-          <h3 className="text-xs font-semibold text-slate-900 truncate">
-            {meta.label}
+          <h3 className="text-xs font-semibold text-slate-100 truncate tracking-tight">
+            {meta.shortLabel}
           </h3>
-          <p className="text-[10px] text-slate-500 font-mono whitespace-nowrap">
+          <p className="text-[10px] text-slate-400 font-mono whitespace-nowrap">
             CH{inflateCh.id}·{inflateCh.arduinoPin} / CH{deflateCh.id}·{deflateCh.arduinoPin}
           </p>
         </div>
         <div className="text-right shrink-0">
-          <span className="text-base font-semibold font-mono tabular-nums text-slate-900">
+          <span className="text-lg font-bold font-mono tabular-nums text-white">
             {psi.toFixed(0)}
           </span>
-          <span className="text-[10px] font-mono text-slate-500 ml-0.5">PSI</span>
+          <span className="text-[10px] font-mono text-slate-400 ml-1">PSI</span>
         </div>
       </div>
 
       {/* Pressure Gauge Track */}
-      <div className="w-full h-1 bg-gray-100 rounded-full overflow-hidden">
+      <div className="w-full h-1.5 bg-slate-800/90 rounded-full overflow-hidden">
         <div
           className={`h-full transition-all duration-150 ${
-            isInflating ? 'bg-emerald-600' : isDeflating ? 'bg-amber-600' : 'bg-slate-600'
+            isInflating
+              ? 'bg-emerald-400'
+              : isDeflating
+              ? 'bg-amber-400'
+              : 'bg-slate-400'
           }`}
           style={{ width: `${pct}%` }}
         />
       </div>
 
-      {/* Dual Solenoid Momentary/Latch Controls */}
-      <div className="grid grid-cols-2 gap-1.5">
+      {/* Dual Solenoid Momentary/Latch Rocker Controls */}
+      <div className="grid grid-cols-2 gap-2">
         <button
           type="button"
           onPointerDown={() => handlePressStart('inflate')}
@@ -105,13 +109,13 @@ export function AxleControlCard({
             }
           }}
           aria-pressed={isInflating}
-          className={`min-h-[40px] px-2 py-1.5 rounded-lg border text-xs font-medium flex items-center justify-center gap-1 select-none transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600 ${
+          className={`touch-rocker min-h-[46px] px-2.5 py-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1 transition-all duration-150 active:scale-[0.97] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 ${
             isInflating
-              ? 'bg-emerald-600 border-emerald-700 text-white'
-              : 'bg-emerald-100 border-emerald-300 text-emerald-950 hover:bg-emerald-200 hover:border-emerald-400'
+              ? 'bg-emerald-500 border-emerald-400 text-slate-950 shadow-md shadow-emerald-500/25'
+              : 'bg-emerald-500/15 border-emerald-500/30 text-emerald-200 hover:bg-emerald-500/25'
           }`}
         >
-          <ArrowUp className="w-3.5 h-3.5 shrink-0" />
+          <ArrowUp className="w-4 h-4 shrink-0" />
           <span>Up</span>
         </button>
 
@@ -134,13 +138,13 @@ export function AxleControlCard({
             }
           }}
           aria-pressed={isDeflating}
-          className={`min-h-[40px] px-2 py-1.5 rounded-lg border text-xs font-medium flex items-center justify-center gap-1 select-none transition-colors whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-600 ${
+          className={`touch-rocker min-h-[46px] px-2.5 py-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-1 transition-all duration-150 active:scale-[0.97] whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-400 ${
             isDeflating
-              ? 'bg-amber-600 border-amber-700 text-white'
-              : 'bg-emerald-100 border-emerald-300 text-emerald-950 hover:bg-emerald-200 hover:border-emerald-400'
+              ? 'bg-amber-500 border-amber-400 text-slate-950 shadow-md shadow-amber-500/25'
+              : 'bg-amber-500/12 border-amber-500/30 text-amber-200 hover:bg-amber-500/22'
           }`}
         >
-          <ArrowDown className="w-3.5 h-3.5 shrink-0" />
+          <ArrowDown className="w-4 h-4 shrink-0" />
           <span>Down</span>
         </button>
       </div>
