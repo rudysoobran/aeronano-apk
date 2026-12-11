@@ -116,6 +116,8 @@ export const PROTOCOL_COMMANDS = [
   { cmd: 'D', target: 'CH 2 & CH 4', action: 'Front + Rear Axles Deflate Together' },
   { cmd: 'X', target: 'All 4 Relays', action: 'Master Stop — De-energize All Valves' },
   { cmd: '?', target: 'Telemetry', action: 'Reply with 4-bit relay state string' },
+  { cmd: 'VOICE:LISTEN', target: 'M5 → App BLE', action: 'Trigger Phone Voice Command from M5 Core2' },
+  { cmd: '+ / -', target: 'M5 Speaker', action: 'Play Raise (+) / Lower (-) Voice Confirmation Chime' },
 ];
 
 export interface BomItem {
@@ -128,9 +130,9 @@ export interface BomItem {
 export const HARDWARE_BOM: BomItem[] = [
   {
     part: 'M5Stack Core2 for AWS',
-    spec: 'ESP32-D0WDQ6-V3, built-in BLE GATT UART & 2.0" Touch LCD',
+    spec: 'ESP32-D0WDQ6-V3, built-in BLE GATT UART, PDM Mic & 2.0" Touch LCD',
     qty: '1',
-    notes: 'Acts as wireless M5 Core2 Bluetooth bridge & cockpit screen via Port C (GPIO13/14).',
+    notes: 'Acts as wireless M5 Core2 Bluetooth bridge, voice trigger & cockpit screen via Port C (GPIO13/14).',
   },
   {
     part: 'Arduino Uno R3',
@@ -326,7 +328,7 @@ export function generateM5Core2Sketch(config: M5Core2SketchConfig): string {
   const btName = config.bluetoothName.trim() || 'AirNano-M5Core2';
 
   return `/*
- * AirNano 4-Channel Airlift — M5Stack Core2 AWS Bluetooth Interface (BLE GATT UART)
+ * AirNano 4-Channel Airlift — M5Stack Core2 AWS Bluetooth & Voice Interface
  * Target Board : M5Stack Core2 for AWS (ESP32-D0WDQ6-V3)
  * Libraries    : M5Unified + M5GFX (Library Manager) + ESP32 BLE (Built into ESP32 Core)
  *
@@ -338,6 +340,8 @@ export function generateM5Core2Sketch(config: M5Core2SketchConfig): string {
  *
  * Bluetooth    : BLE Nordic UART Service advertised as "${btName}"
  * Onboard LED  : GPIO25 AWS LED glows solid BLUE when Bluetooth is connected (bright pulse on RX)
+ * Voice UI     : BtnA triggers Voice Listen ("Front Up / Down, Rear Up / Down, All Up / Down, Stop")
+ *                BtnC toggles Hands-Free M5.Mic Wake Detection; M5.Speaker plays confirmation chimes
  * Touch UI     : 4 compact 104x36 buttons (Front = Green, Rear = Light Brown) for 4-Relay Uno
  */
 
@@ -346,6 +350,7 @@ export function generateM5Core2Sketch(config: M5Core2SketchConfig): string {
 #include <BLEServer.h>
 #include <BLEUtils.h>
 #include <BLE2902.h>
+#include <math.h>
 
 #define SERVICE_UUID           "${M5CORE2_BLE_SERVICE_UUID}"
 #define CHARACTERISTIC_UUID_RX "${M5CORE2_BLE_RX_CHAR_UUID}"
@@ -356,6 +361,11 @@ const int UNO_TX_PIN = ${txPin}; // ${portLabel} ${txWireColor} -> direct to Uno
 const long UNO_BAUD  = ${config.baudRate};
 const char* BT_DEVICE_NAME = "${btName}";
 const int AWS_LED_PIN = 25;       // M5Core2 AWS onboard SK6812 RGB LED bar
+
+// Built-in SPM1423 PDM Microphone Wake Settings (M5.Mic & M5.Speaker share I2S0 on Core2)
+const int MIC_SAMPLE_LEN = 160;
+const int VOICE_RMS_THRESHOLD = 950;
+int16_t micBuffer[MIC_SAMPLE_LEN];
 
 BLEServer* pServer = nullptr;
 BLECharacteristic* pTxCharacteristic = nullptr;
@@ -376,6 +386,12 @@ int activeTouchIndex = -1;
 bool btLedPulseActive = false;
 unsigned long btLedPulseEndMs = 0;
 
+bool micWakeEnabled = false;
+bool voiceBannerActive = false;
+unsigned long voiceBannerEndMs = 0;
+unsigned long lastVoiceTriggerMs = 0;
+String voiceBannerText = "BtnA: VOICE  |  BtnC: MIC OFF";
+
 // Compact 2x2 Touch Button Layout (320x240 IPS Display, 40px margins, 32px gap)
 struct TouchBtn {
   int x, y, w, h;
@@ -389,8 +405,8 @@ struct TouchBtn {
 TouchBtn buttons[4] = {
   {40,  70, 104, 36, "FRONT UP",   'F', 0x1407, 0x262B},
   {176, 70, 104, 36, "FRONT DOWN", 'G', 0x1407, 0x262B},
-  {40,  118, 104, 36, "REAR UP",   'R', 0x9B69, 0xBC6D},
-  {176, 118, 104, 36, "REAR DOWN", 'S', 0x9B69, 0xBC6D}
+  {40,  116, 104, 36, "REAR UP",   'R', 0x9B69, 0xBC6D},
+  {176, 116, 104, 36, "REAR DOWN", 'S', 0x9B69, 0xBC6D}
 };
 
 void forwardToUno(char cmd) {
@@ -406,7 +422,11 @@ void sendBleNotify(const String& line) {
 }
 
 void updateOnboardBleLed() {
-  if (btConnected) {
+  if (voiceBannerActive) {
+    // Cyan-Violet indicator while listening for a voice command
+    neopixelWrite(AWS_LED_PIN, 140, 60, 255);
+    M5.Power.setLed(0);
+  } else if (btConnected) {
     // Keep onboard AWS LED illuminated solid BLUE whenever Bluetooth is connected
     neopixelWrite(AWS_LED_PIN, 0, 80, 255);
     M5.Power.setLed(0);
@@ -421,6 +441,55 @@ void pulseBtRxLed() {
   neopixelWrite(AWS_LED_PIN, 120, 220, 255);
   btLedPulseActive = true;
   btLedPulseEndMs = millis() + 120UL;
+}
+
+// Safely switch shared I2S0 bus on M5Core2 from M5.Mic -> M5.Speaker for chimes
+void playSpeakerChime(int toneCount, uint16_t f1, uint16_t f2) {
+  M5.Mic.end();
+  M5.Speaker.begin();
+  M5.Speaker.setVolume(90);
+  M5.Speaker.tone(f1, 75);
+  delay(90);
+  if (toneCount > 1) {
+    M5.Speaker.tone(f2, 95);
+    delay(110);
+  }
+  M5.Speaker.end();
+  if (micWakeEnabled) {
+    M5.Mic.begin();
+  }
+}
+
+void drawVoiceStrip() {
+  uint16_t bg = voiceBannerActive ? 0x2088 : 0x0841;
+  uint16_t fg = voiceBannerActive ? 0x5DFF : (micWakeEnabled ? TFT_GREEN : TFT_LIGHTGREY);
+  M5.Display.fillRect(0, 158, 320, 24, bg);
+  M5.Display.setTextSize(1.0f, 1.0f);
+  M5.Display.setTextColor(fg, bg);
+  M5.Display.setCursor(14, 166);
+  if (voiceBannerActive) {
+    M5.Display.print(voiceBannerText);
+  } else {
+    M5.Display.printf("BtnA: VOICE   BtnB: OFF   BtnC: MIC %s", micWakeEnabled ? "ON" : "OFF");
+  }
+}
+
+void triggerVoiceListenFromM5(const char* reason) {
+  unsigned long now = millis();
+  if (now - lastVoiceTriggerMs < 2000UL) return;
+  lastVoiceTriggerMs = now;
+
+  voiceBannerActive = true;
+  voiceBannerEndMs = now + 3800UL;
+  voiceBannerText = btConnected ? "VOICE: SPEAK RAISE / LOWER..." : "VOICE: CONNECT APP BLUETOOTH";
+  updateOnboardBleLed();
+  drawVoiceStrip();
+  playSpeakerChime(1, 1046, 0);
+
+  if (btConnected) {
+    sendBleNotify("VOICE:LISTEN");
+    Serial.printf("[VOICE] Triggered (%s) -> BLE VOICE:LISTEN\\n", reason);
+  }
 }
 
 void drawHeader() {
@@ -541,6 +610,7 @@ void setup() {
   cfg.output_power = true;      // Enables 5V Grove Port & AWS LED bus power
   cfg.led_brightness = 0;       // Keep green status LED off until RX pulse
   M5.begin(cfg);
+  M5.Speaker.end();             // Ensure shared I2S0 bus starts clean
 
   updateOnboardBleLed();
 
@@ -582,6 +652,7 @@ void setup() {
 
   drawHeader();
   drawAllButtons();
+  drawVoiceStrip();
   drawRelayStrip();
 
   forwardToUno('?');
@@ -590,6 +661,13 @@ void setup() {
 
 void loop() {
   M5.update();
+
+  // Clear temporary voice listening banner after timeout
+  if (voiceBannerActive && (long)(millis() - voiceBannerEndMs) >= 0) {
+    voiceBannerActive = false;
+    updateOnboardBleLed();
+    drawVoiceStrip();
+  }
 
   // After a 120ms RX pulse, return onboard LED to solid BLUE (if connected) or OFF
   if (btLedPulseActive && (long)(millis() - btLedPulseEndMs) >= 0) {
@@ -630,6 +708,26 @@ void loop() {
   for (int i = 0; i < (int)pendingCmds.length(); i++) {
     char c = pendingCmds[i];
     if (c != '\\r' && c != '\\n' && c != ' ') {
+      if (c == '+') {
+        // Voice Raise audio confirmation chime (do not forward to Uno)
+        voiceBannerActive = true;
+        voiceBannerEndMs = millis() + 1800UL;
+        voiceBannerText = "VOICE CMD: RAISING";
+        drawVoiceStrip();
+        playSpeakerChime(2, 880, 1320);
+        receivedBtCmd = true;
+        continue;
+      }
+      if (c == '-') {
+        // Voice Lower audio confirmation chime (do not forward to Uno)
+        voiceBannerActive = true;
+        voiceBannerEndMs = millis() + 1800UL;
+        voiceBannerText = "VOICE CMD: LOWERING";
+        drawVoiceStrip();
+        playSpeakerChime(2, 880, 520);
+        receivedBtCmd = true;
+        continue;
+      }
       if (c == '?') {
         // Immediate two-way BLE connectivity verification reply back to app
         sendBleNotify("M5:OK");
@@ -686,9 +784,38 @@ void loop() {
     forwardToUno('X');
   }
 
-  // Optional center hardware capacitive button B acts as instant emergency All Off
+  // 4. Capacitive Bottom Dots: BtnA = Voice Command, BtnB = All Off, BtnC = Toggle M5.Mic Wake
+  if (M5.BtnA.wasPressed()) {
+    triggerVoiceListenFromM5("BtnA");
+  }
   if (M5.BtnB.wasPressed()) {
     forwardToUno('X');
+    playSpeakerChime(1, 520, 0);
+  }
+  if (M5.BtnC.wasPressed()) {
+    micWakeEnabled = !micWakeEnabled;
+    if (micWakeEnabled) {
+      M5.Speaker.end();
+      M5.Mic.begin();
+    } else {
+      M5.Mic.end();
+    }
+    drawVoiceStrip();
+  }
+
+  // 5. Optional Hands-Free Built-in M5.Mic Voice Energy Trigger
+  if (micWakeEnabled && !voiceBannerActive && (millis() - lastVoiceTriggerMs > 2500UL)) {
+    if (M5.Mic.record(micBuffer, MIC_SAMPLE_LEN, 16000)) {
+      int64_t sumSq = 0;
+      for (int i = 0; i < MIC_SAMPLE_LEN; i++) {
+        int32_t s = micBuffer[i];
+        sumSq += (int64_t)s * s;
+      }
+      int rms = (int)sqrt((double)sumSq / MIC_SAMPLE_LEN);
+      if (rms >= VOICE_RMS_THRESHOLD) {
+        triggerVoiceListenFromM5("M5.Mic");
+      }
+    }
   }
 }
 `;

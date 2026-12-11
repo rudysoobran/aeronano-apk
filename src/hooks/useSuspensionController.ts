@@ -23,6 +23,12 @@ import type {
   RidePreset,
   ValveAction,
 } from '../types/suspension';
+import {
+  isVoiceRecognitionSupported,
+  listenForVoiceCommand,
+  parseVoiceSuspensionCommand,
+  stopVoiceRecognition,
+} from '../utils/voiceCommands';
 
 const PRESETS_STORAGE_KEY = 'airnano_presets_4ch_v1';
 const PSI_STORAGE_KEY = 'airnano_psi_4ch_v1';
@@ -121,6 +127,10 @@ export function useSuspensionController() {
   const [connectedDeviceName, setConnectedDeviceName] = useState<string | null>(null);
   const [isConnecting, setIsConnecting] = useState<boolean>(false);
   const [bluetoothError, setBluetoothError] = useState<string | null>(null);
+  const [voiceListening, setVoiceListening] = useState<boolean>(false);
+  const [voiceTranscript, setVoiceTranscript] = useState<string | null>(null);
+  const [voiceFeedback, setVoiceFeedback] = useState<string | null>(null);
+  const [voicePulseMs, setVoicePulseMs] = useState<number>(1500);
   const [bluetoothLogs, setBluetoothLogs] = useState<BluetoothLogEntry[]>([
     {
       id: 'init-1',
@@ -138,6 +148,9 @@ export function useSuspensionController() {
   const userDisconnectedRef = useRef<boolean>(false);
   const verifyTimerRef = useRef<number | null>(null);
   const verifiedRef = useRef<boolean>(false);
+  const voiceTimerRef = useRef<number | null>(null);
+  const voiceListenBusyRef = useRef<boolean>(false);
+  const onM5VoiceTriggerRef = useRef<(() => void) | null>(null);
 
   const appendLog = useCallback(
     (direction: BluetoothLogEntry['direction'], payload: string, note: string) => {
@@ -212,7 +225,10 @@ export function useSuspensionController() {
 
         appendLog('RX', trimmed, 'M5 Core2 AWS Bluetooth telemetry');
 
-        if (trimmed.startsWith('STATE:') && trimmed.length >= 10) {
+        if (trimmed === 'VOICE:LISTEN') {
+          appendLog('SYS', 'VOICE', 'M5 Core2 triggered hands-free voice command');
+          onM5VoiceTriggerRef.current?.();
+        } else if (trimmed.startsWith('STATE:') && trimmed.length >= 10) {
           const bits = trimmed.slice(6, 10);
           setRelays({
             1: bits[0] === '1',
@@ -542,6 +558,10 @@ export function useSuspensionController() {
 
   const setSingleRelay = useCallback(
     (relayId: RelayIndex, active: boolean) => {
+      if (voiceTimerRef.current) {
+        window.clearTimeout(voiceTimerRef.current);
+        voiceTimerRef.current = null;
+      }
       targetPresetRef.current = null;
       setActivePresetId(null);
       const channel = RELAY_CHANNELS.find((c) => c.id === relayId)!;
@@ -633,6 +653,10 @@ export function useSuspensionController() {
   );
 
   const stopAll = useCallback(() => {
+    if (voiceTimerRef.current) {
+      window.clearTimeout(voiceTimerRef.current);
+      voiceTimerRef.current = null;
+    }
     targetPresetRef.current = null;
     setActivePresetId(null);
     setRelays({
@@ -646,6 +670,10 @@ export function useSuspensionController() {
 
   const applyPreset = useCallback(
     (preset: RidePreset) => {
+      if (voiceTimerRef.current) {
+        window.clearTimeout(voiceTimerRef.current);
+        voiceTimerRef.current = null;
+      }
       setActivePresetId(preset.id);
       targetPresetRef.current = { ...preset.targetPsi };
 
@@ -768,6 +796,116 @@ export function useSuspensionController() {
     }
   }, [appendLog, transmitCommand]);
 
+  const stopVoiceListening = useCallback(async () => {
+    voiceListenBusyRef.current = false;
+    setVoiceListening(false);
+    await stopVoiceRecognition();
+  }, []);
+
+  const startVoiceListening = useCallback(
+    async (source: 'app' | 'm5core2' = 'app') => {
+      if (voiceListenBusyRef.current) return;
+      if (!isVoiceRecognitionSupported()) {
+        setVoiceFeedback('Voice recognition requires Chrome/Edge or the AirNano APK.');
+        return;
+      }
+
+      voiceListenBusyRef.current = true;
+      setVoiceListening(true);
+      setVoiceTranscript(null);
+      setVoiceFeedback(
+        source === 'm5core2'
+          ? 'M5 Core2 triggered — say "Front Up", "Rear Down", "All Up", or "Stop"'
+          : 'Listening — say "Front Up", "Rear Down", "All Up", or "Stop"'
+      );
+
+      try {
+        const transcript = await listenForVoiceCommand();
+        setVoiceTranscript(transcript);
+        const parsed = parseVoiceSuspensionCommand(transcript, presets);
+
+        if (!parsed) {
+          setVoiceFeedback(`Unrecognized: "${transcript}"`);
+          appendLog('SYS', 'VOICE', `Unrecognized phrase: "${transcript}"`);
+          return;
+        }
+
+        if (parsed.kind === 'stop') {
+          stopAll();
+          setVoiceFeedback(`Executed: ${parsed.label}`);
+          appendLog('SYS', 'VOICE', `Voice Stop executed ("${transcript}")`);
+          return;
+        }
+
+        if (parsed.kind === 'preset') {
+          if (voiceTimerRef.current) {
+            window.clearTimeout(voiceTimerRef.current);
+            voiceTimerRef.current = null;
+          }
+          applyPreset(parsed.preset);
+          setVoiceFeedback(`Executed: ${parsed.label}`);
+          appendLog('SYS', 'VOICE', `Voice Preset "${parsed.preset.name}" ("${transcript}")`);
+          return;
+        }
+
+        if (voiceTimerRef.current) {
+          window.clearTimeout(voiceTimerRef.current);
+          voiceTimerRef.current = null;
+        }
+
+        setGroupAction(parsed.scope, parsed.action, true);
+        // Trigger M5 Core2 speaker chime (+ raise / - lower) without forwarding to Uno
+        void transmitCommand(
+          parsed.action === 'inflate' ? '+' : '-',
+          `Voice chime (${parsed.label})`
+        );
+
+        if (voicePulseMs > 0) {
+          setVoiceFeedback(
+            `${parsed.label} (${(voicePulseMs / 1000).toFixed(1)}s pulse)`
+          );
+          voiceTimerRef.current = window.setTimeout(() => {
+            voiceTimerRef.current = null;
+            setGroupAction(parsed.scope, parsed.action, false);
+          }, voicePulseMs);
+        } else {
+          setVoiceFeedback(`${parsed.label} (Hold until Stop)`);
+        }
+
+        appendLog('SYS', 'VOICE', `Voice executed: ${parsed.label} ("${transcript}")`);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Voice recognition failed';
+        setVoiceFeedback(msg);
+      } finally {
+        voiceListenBusyRef.current = false;
+        setVoiceListening(false);
+      }
+    },
+    [
+      appendLog,
+      applyPreset,
+      presets,
+      setGroupAction,
+      stopAll,
+      transmitCommand,
+      voicePulseMs,
+    ]
+  );
+
+  useEffect(() => {
+    onM5VoiceTriggerRef.current = () => {
+      void startVoiceListening('m5core2');
+    };
+  }, [startVoiceListening]);
+
+  useEffect(() => {
+    return () => {
+      if (voiceTimerRef.current) {
+        window.clearTimeout(voiceTimerRef.current);
+      }
+    };
+  }, []);
+
   const activeRelayCount = Object.values(relays).filter(Boolean).length;
 
   return {
@@ -787,6 +925,14 @@ export function useSuspensionController() {
     bluetoothError,
     bluetoothLogs,
     activeRelayCount,
+    voiceSupported: isVoiceRecognitionSupported(),
+    voiceListening,
+    voiceTranscript,
+    voiceFeedback,
+    voicePulseMs,
+    setVoicePulseMs,
+    startVoiceListening,
+    stopVoiceListening,
     setSingleRelay,
     setAxleAction,
     setGroupAction,

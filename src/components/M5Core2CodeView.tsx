@@ -182,6 +182,9 @@ export function M5Core2CodeView() {
               <li>
                 Connect Port C (Blue Grove): <span className="font-mono text-slate-100">White (GPIO14 TX)</span> → Uno <span className="font-mono text-slate-100">D10</span>, and <span className="font-mono text-slate-100">Yellow (GPIO13 RX)</span> ← <span className="font-mono text-slate-100">1kΩ / 2kΩ</span> divider ← Uno <span className="font-mono text-slate-100">D11</span>. Onboard LED turns solid <strong>blue</strong> when the app connects over Bluetooth.
               </li>
+              <li>
+                <strong>Voice Commands from M5 Core2:</strong> Tap capacitive <span className="font-mono text-slate-100">BtnA</span> (left dot) to start voice recognition on the connected phone app, or tap <span className="font-mono text-slate-100">BtnC</span> (right dot) to toggle hands-free <span className="font-mono text-slate-100">M5.Mic</span> speech wake. The onboard speaker plays ascending/descending confirmation tones for raise and lower commands.
+              </li>
             </ol>
           </div>
 

@@ -6,9 +6,11 @@ import {
   Code2,
   Cpu,
   Gauge,
+  Mic,
   Plus,
   Power,
   QrCode,
+  Square,
   TabletSmartphone,
   Trash2,
 } from 'lucide-react';
@@ -45,6 +47,14 @@ export function App() {
     bluetoothError,
     bluetoothLogs,
     activeRelayCount,
+    voiceSupported,
+    voiceListening,
+    voiceTranscript,
+    voiceFeedback,
+    voicePulseMs,
+    setVoicePulseMs,
+    startVoiceListening,
+    stopVoiceListening,
     setSingleRelay,
     setAxleAction,
     setGroupAction,
@@ -430,6 +440,97 @@ export function App() {
                           </button>
                         </div>
                       </div>
+                    </div>
+
+                    {/* Voice Command Control (Phone Mic & M5 Core2 BtnA / M5.Mic Trigger) */}
+                    <div className="mt-3.5 pt-3 border-t border-white/10 space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Mic
+                            className={`w-4 h-4 shrink-0 ${
+                              voiceListening
+                                ? 'text-cyan-400 animate-pulse'
+                                : 'text-emerald-400'
+                            }`}
+                          />
+                          <span className="text-xs font-semibold text-slate-100">
+                            Voice Command
+                          </span>
+                          <span className="text-[11px] font-mono text-slate-400 truncate">
+                            M5 BtnA · Mic Wake
+                          </span>
+                        </div>
+
+                        <div
+                          className="inline-flex rounded-lg border border-white/10 bg-[#0B1017] p-0.5"
+                          role="group"
+                          aria-label="Voice pulse duration"
+                        >
+                          {[
+                            { label: '1.0s', value: 1000 },
+                            { label: '1.5s', value: 1500 },
+                            { label: '2.5s', value: 2500 },
+                            { label: 'Hold', value: 0 },
+                          ].map((opt) => (
+                            <button
+                              key={opt.label}
+                              type="button"
+                              onClick={() => setVoicePulseMs(opt.value)}
+                              className={`px-2 py-1 text-[11px] font-mono rounded-md transition-colors ${
+                                voicePulseMs === opt.value
+                                  ? 'bg-emerald-500/25 text-emerald-300 font-semibold'
+                                  : 'text-slate-400 hover:text-slate-200'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (voiceListening) {
+                              void stopVoiceListening();
+                            } else {
+                              void startVoiceListening('app');
+                            }
+                          }}
+                          disabled={!voiceSupported}
+                          className={`touch-rocker flex-1 min-h-[48px] px-3.5 py-2 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition-all active:scale-[0.98] disabled:opacity-50 ${
+                            voiceListening
+                              ? 'bg-cyan-500 border-cyan-400 text-slate-950 shadow-md shadow-cyan-500/25'
+                              : 'bg-[#0B1017] border-white/15 text-slate-100 hover:bg-slate-800/80'
+                          }`}
+                        >
+                          {voiceListening ? (
+                            <>
+                              <Square className="w-3.5 h-3.5 fill-current shrink-0" />
+                              <span>Listening... Tap to Cancel</span>
+                            </>
+                          ) : (
+                            <>
+                              <Mic className="w-4 h-4 text-emerald-400 shrink-0" />
+                              <span>Tap &amp; Speak (&quot;Front Up&quot;, &quot;Rear Down&quot;, &quot;Stop&quot;)</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
+
+                      {(voiceFeedback || voiceTranscript) && (
+                        <div className="text-[11px] text-slate-300 bg-[#0B1017] border border-white/10 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-medium text-cyan-300">
+                            {voiceFeedback}
+                          </span>
+                          {voiceTranscript && (
+                            <span className="font-mono text-slate-400">
+                              &quot;{voiceTranscript}&quot;
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
 
