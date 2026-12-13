@@ -138,19 +138,25 @@ export const HARDWARE_BOM: BomItem[] = [
     part: 'Arduino Uno R3',
     spec: 'ATmega328P, 5V logic, USB-B',
     qty: '1',
-    notes: 'Use pins D2–D5 for 4-relay control and D10/D11 for M5 Core2 Port C UART.',
+    notes: 'Pins D2–D5 feed ULN2003 IN1–IN4 (Active HIGH); D10/D11 connect M5 Core2 Port C UART.',
   },
   {
-    part: '4-Channel 5V Relay Board',
-    spec: 'Optocoupler isolated, 10A/30VDC contacts',
+    part: 'ULN2003 Stepper Driver Module',
+    spec: '7-Ch Darlington sink array (500mA/ch, built-in clamp diodes + A–D LEDs)',
     qty: '1',
-    notes: 'Remove JD-VCC jumper and feed coil power from external 5V buck.',
+    notes: 'Feed +5V & GND to power pins (keep 5–12V jumper installed); OUT1–OUT4 sink 4 relay coils to GND.',
+  },
+  {
+    part: '5V SPDT Automotive / Cube Relays',
+    spec: '5V coil (~70–90mA), 10A–30A contacts (COM / NO)',
+    qty: '4',
+    notes: 'Tie all 4 relay Coil+ pins to +5V (ULN2003 COM); connect each Coil- pin to ULN2003 OUT1–OUT4.',
   },
   {
     part: '12V-to-5V Buck Converter',
     spec: '3A continuous automotive step-down regulator',
     qty: '1',
-    notes: 'Powers relay coils, Arduino Uno 5V, and M5 Core2 AWS Grove 5V cleanly.',
+    notes: 'Powers the 4x 5V relay coils, ULN2003 +5V/COM rail, Arduino Uno 5V, and M5 Core2 AWS Grove 5V.',
   },
   {
     part: 'Resistors (1kΩ & 2kΩ)',
@@ -179,21 +185,22 @@ export function generateArduinoSketch(config: SketchConfig): string {
     : `  Serial.begin(${config.baudRate});`;
 
   return `/*
- * AirNano 4-Channel Airlift Suspension Controller (Arduino Uno Manifold Driver)
+ * AirNano 4-Channel Airlift Suspension Controller (Arduino Uno + ULN2003 Driver)
  * Target Board : Arduino Uno (ATmega328P)
+ * Relay Driver : ULN2003 Stepper Driver Module (IN1–IN4 from D2–D5 -> OUT1–OUT4 sink 4x 5V relay coils)
  * BT Bridge    : M5Stack Core2 for AWS via Port C UART (${config.baudRate} baud)
- * Relay Logic  : ${config.activeLow ? 'ACTIVE_LOW (Standard Optocoupler Board)' : 'ACTIVE_HIGH'}
+ * Input Logic  : ${config.activeLow ? 'ACTIVE_LOW (Optocoupler Board)' : 'ACTIVE_HIGH (ULN2003 Darlington Inputs IN1–IN4)'}
  * Watchdog     : ${config.watchdogMs > 0 ? `${config.watchdogMs} ms auto-shutoff fail-safe` : 'Disabled'}
  */
 
 ${serialInclude}
 
-// 4-Channel Relay Pin Mapping (D2 - D5)
+// Arduino Uno D2-D5 -> ULN2003 IN1-IN4 -> OUT1-OUT4 (Low-side sink for 4x 5V Relay Coils)
 const uint8_t RELAY_PINS[4] = {
-  2, // CH1: Front Axle - Inflate
-  3, // CH2: Front Axle - Deflate
-  4, // CH3: Rear Axle  - Inflate
-  5  // CH4: Rear Axle  - Deflate
+  2, // ULN2003 IN1 / OUT1 -> CH1: Front Axle - Inflate Relay Coil (-)
+  3, // ULN2003 IN2 / OUT2 -> CH2: Front Axle - Deflate Relay Coil (-)
+  4, // ULN2003 IN3 / OUT3 -> CH3: Rear Axle  - Inflate Relay Coil (-)
+  5  // ULN2003 IN4 / OUT4 -> CH4: Rear Axle  - Deflate Relay Coil (-)
 };
 
 #define RELAY_ON  ${activeLevel}

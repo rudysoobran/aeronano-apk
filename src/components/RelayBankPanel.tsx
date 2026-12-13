@@ -28,7 +28,7 @@ export function RelayBankPanel({
             4-Channel Relay Bank
           </h3>
           <span className="text-[11px] font-mono text-slate-400">
-            D2–D5 · {activeLowLogic ? 'ACTIVE_LOW' : 'ACTIVE_HIGH'}
+            D2–D5 → ULN2003 · {activeLowLogic ? 'ACTIVE_LOW' : 'ACTIVE_HIGH'}
           </span>
         </div>
 

@@ -120,7 +120,7 @@ export function useSuspensionController() {
   const [presets, setPresets] = useState<RidePreset[]>(loadInitialPresets);
   const [activePresetId, setActivePresetId] = useState<string | null>(null);
   const [controlMode, setControlMode] = useState<ControlMode>('momentary');
-  const [activeLowLogic, setActiveLowLogic] = useState<boolean>(true);
+  const [activeLowLogic, setActiveLowLogic] = useState<boolean>(false);
   const [tankPsi, setTankPsi] = useState<number>(148);
   const [bluetoothConnected, setBluetoothConnected] = useState<boolean>(false);
   const [bluetoothVerified, setBluetoothVerified] = useState<boolean>(false);

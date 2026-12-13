@@ -59,10 +59,10 @@ export function ArduinoCodeView({
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-white/10">
           <div>
             <h2 className="text-base font-semibold text-slate-100">
-              Arduino Uno 4-Relay Manifold Sketch
+              Arduino Uno + ULN2003 4-Relay Sketch
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              Ready for Arduino IDE · Built-in axle interlock &amp; fail-safe watchdog · Receives UART commands from M5Stack Core2 AWS
+              Drives 4× 5V relays via ULN2003 (IN1–IN4 / OUT1–OUT4) · Built-in axle interlock &amp; watchdog · Port C UART from M5 Core2
             </p>
           </div>
 
@@ -105,6 +105,17 @@ export function ArduinoCodeView({
             <div className="grid grid-cols-2 gap-1 p-1 bg-[#0B1017] border border-white/10 rounded-xl">
               <button
                 type="button"
+                onClick={() => onChangeActiveLow(false)}
+                className={`min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+                  !activeLowLogic
+                    ? 'bg-emerald-500/20 border border-emerald-500/40 text-emerald-200'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                Active HIGH (ULN2003)
+              </button>
+              <button
+                type="button"
                 onClick={() => onChangeActiveLow(true)}
                 className={`min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
                   activeLowLogic
@@ -113,17 +124,6 @@ export function ArduinoCodeView({
                 }`}
               >
                 Active LOW
-              </button>
-              <button
-                type="button"
-                onClick={() => onChangeActiveLow(false)}
-                className={`min-h-[38px] px-3 py-1.5 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
-                  !activeLowLogic
-                    ? 'bg-emerald-500/20 border border-emerald-500/40 text-emerald-200'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                Active HIGH
               </button>
             </div>
           </div>
